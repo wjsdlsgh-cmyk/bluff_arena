@@ -1,0 +1,4913 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>BLUFF ARENA: 아케인 퀸즈 — 16비트 픽셀 TCG</title>
+<meta name="claude:search" content="16비트 픽셀 TCG 스타일의 카드 블러핑 결투 게임. 영웅을 고르고 AI와 공격·전술·반격·소환 카드를 동시에 공개하는 심리전을 벌이며, 20,000판 AI 승률 시뮬레이터가 포함돼 있다. 어두운 판타지 톤에 금색 테두리.">
+<style>
+  :root {
+    --bg-void: #050811;
+    --gold-bright: #fef08a;
+    --gold-main: #eab308;
+    --gold-dark: #78350f;
+    --text-main: #f8fafc;
+    --text-muted: #cbd5e1;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    background: radial-gradient(circle at 50% 10%, #1d2a52 0%, #090e1e 55%, #04060d 100%);
+    color: var(--text-main);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 1380px;
+    height: 100vh;
+    max-height: 100vh;
+    margin: 0 auto;
+    padding: 5px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  .hidden { display: none !important; }
+
+  .gold-frame {
+    background: linear-gradient(165deg, rgba(20, 30, 54, 0.96) 0%, rgba(9, 14, 28, 0.98) 100%);
+    border: 2px solid var(--gold-main);
+    border-radius: 12px;
+    box-shadow:
+      0 0 0 1.5px rgba(120, 53, 15, 0.85),
+      0 8px 20px rgba(0, 0, 0, 0.65),
+      inset 0 0 14px rgba(254, 240, 138, 0.08);
+  }
+
+  .px-btn {
+    background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+    color: #171104;
+    border: 2px solid #fef08a;
+    border-bottom: 3px solid #78350f;
+    border-radius: 8px;
+    font-weight: 900;
+    font-size: 13px;
+    padding: 5px 11px;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    transition: transform 0.12s ease, filter 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .px-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+  .px-btn:active:not(:disabled) { transform: translateY(1px); }
+  .px-btn:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.5); }
+
+  .px-btn-secondary {
+    background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+    color: #f8fafc;
+    border: 2px solid #94a3b8;
+    border-bottom: 3px solid #0f172a;
+  }
+
+  .px-btn-swap {
+    background: linear-gradient(180deg, #e879f9 0%, #9333ea 100%);
+    color: #ffffff;
+    border: 2px solid #f5d0fe;
+    border-bottom: 3px solid #581c87;
+    animation: pulseSwap 1.2s infinite alternate;
+  }
+
+  @keyframes pulseSwap {
+    from { box-shadow: 0 0 8px rgba(232, 121, 249, 0.55); }
+    to { box-shadow: 0 0 20px rgba(240, 171, 252, 0.98); }
+  }
+
+  .pixel-sprite {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+    object-fit: contain;
+  }
+
+  /* ==========================================================================
+     1. TOP UTILITY BAR (36PX) & LOBBY SCREEN
+     ========================================================================== */
+  .app-header {
+    height: 36px;
+    min-height: 36px;
+    padding: 3px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-title h1 {
+    margin: 0;
+    font-size: clamp(13px, 1.5vw, 17px);
+    font-weight: 900;
+    color: var(--gold-bright);
+    text-shadow: 0 2px 0 #78350f;
+    white-space: nowrap;
+  }
+
+  .header-turn-pill {
+    font-size: 12px;
+    font-weight: 900;
+    color: #fef08a;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(250, 204, 21, 0.5);
+    padding: 2px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .header-rps-hint {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fde68a;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .header-actions .px-btn {
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+
+  #lobbyScreen {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 2px 12px;
+  }
+
+  .lobby-banner {
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .lobby-banner h2 {
+    margin: 0 0 2px;
+    font-size: 17px;
+    color: var(--gold-bright);
+  }
+
+  .lobby-banner p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .rps-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rps-pill {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(250, 204, 21, 0.42);
+    color: #fef08a;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(232px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .hero-card {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+  }
+
+  .hero-card:hover { transform: translateY(-2px); }
+
+  .hero-card.selected {
+    border-color: #fef08a;
+    box-shadow:
+      0 0 0 2px #facc15,
+      0 0 20px rgba(250, 204, 21, 0.45),
+      inset 0 0 14px rgba(250, 204, 21, 0.16);
+  }
+
+  .hero-card.selected::after {
+    content: "선택됨";
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #facc15;
+    color: #171104;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  .hero-portrait-frame {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 2.5px solid var(--gold-main);
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.2), rgba(15, 23, 42, 0.94));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55);
+  }
+
+  .hero-name {
+    font-size: 15.5px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    margin-bottom: 2px;
+  }
+
+  .hero-hp {
+    font-size: 13px;
+    font-weight: 900;
+    color: #fda4af;
+    margin-bottom: 3px;
+  }
+
+  .hero-role {
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 5px;
+  }
+
+  .hero-desc {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-muted);
+    margin: 0 0 7px;
+    word-break: keep-all;
+  }
+
+  .hero-mini-cards {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+    background: rgba(6, 10, 20, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 8px;
+    padding: 6px;
+  }
+
+  .mini-card-item {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    padding-bottom: 3px;
+  }
+
+  .mini-card-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .mini-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+
+  .type-chip {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 1px 5px;
+    margin-right: 3px;
+    border-radius: 4px;
+    color: #fff;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+  .type-chip-attack { background: linear-gradient(180deg, #f43f5e, #be123c); }
+  .type-chip-special { background: linear-gradient(180deg, #0ea5e9, #0369a1); }
+  .type-chip-counter { background: linear-gradient(180deg, #a855f7, #6b21a8); }
+
+  .mini-card-tag {
+    font-size: 11px;
+    font-weight: 900;
+    color: #fde68a;
+  }
+
+  .mini-card-desc {
+    font-size: 11.5px;
+    line-height: 1.28;
+    color: #cbd5e1;
+    margin-top: 1px;
+    word-break: keep-all;
+  }
+
+  .lobby-footer {
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .enemy-select-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .enemy-select-box select {
+    background: #0f172a;
+    color: #fef08a;
+    border: 2px solid var(--gold-main);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-weight: 800;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+
+  /* ==========================================================================
+     2. SINGLE-SCREEN 100VH LEFT-VS-RIGHT BATTLEFIELD LAYOUT
+     ========================================================================== */
+  #battleScreen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  .top-battle-hud {
+    height: 52px;
+    min-height: 52px;
+    padding: 4px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .hud-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hud-side.right-side {
+    text-align: right;
+    align-items: flex-end;
+  }
+
+  .hud-top-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-side.right-side .hud-top-row {
+    justify-content: flex-end;
+  }
+
+  .hud-hero-title {
+    font-size: 13.5px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    white-space: nowrap;
+  }
+
+  .hud-hp-num {
+    font-size: 13px;
+    font-weight: 900;
+    color: #fca5a5;
+    white-space: nowrap;
+  }
+
+  .hud-dg-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .hp-bar-track {
+    width: 100%;
+    max-width: 320px;
+    height: 8px;
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .hp-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ef4444 0%, #f97316 55%, #22c55e 100%);
+    transition: width 0.28s ease;
+  }
+
+  .status-pills {
+    min-height: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pill {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 0 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .pill-poison { background: #701a75; color: #fae8ff; }
+  .pill-charge { background: #3730a3; color: #e0e7ff; }
+  .pill-buff { background: #b45309; color: #fef3c7; }
+  .pill-swap { background: #a21caf; color: #ffffff; border-color: #f5d0fe; }
+
+  .hud-center-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1.5px solid rgba(250, 204, 21, 0.45);
+    font-size: 12px;
+    font-weight: 900;
+    color: #fde68a;
+  }
+
+  .arena-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 4px 10px;
+    background:
+      radial-gradient(ellipse at 50% 60%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.65) 55%, rgba(5, 8, 17, 0.96) 100%),
+      repeating-linear-gradient(45deg, rgba(250, 204, 21, 0.03) 0px, rgba(250, 204, 21, 0.03) 2px, transparent 2px, transparent 16px);
+    overflow: hidden;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .arena-stage.screen-shake {
+    animation: arenaShake 0.36s ease-in-out;
+  }
+
+  @keyframes arenaShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-8px, 4px); }
+    40% { transform: translate(8px, -4px); }
+    60% { transform: translate(-6px, -2px); }
+    80% { transform: translate(6px, 3px); }
+  }
+
+  .rune-ring {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 240px;
+    height: 240px;
+    margin-left: -120px;
+    margin-top: -120px;
+    border-radius: 50%;
+    border: 2px dashed rgba(250, 204, 21, 0.24);
+    box-shadow: inset 0 0 26px rgba(167, 139, 250, 0.12);
+    pointer-events: none;
+    animation: spinRune 28s linear infinite;
+  }
+
+  @keyframes spinRune {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  #vfx-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  .arena-lanes {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 152px 110px 1fr 110px 152px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fighter-pedestal-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    height: 100%;
+  }
+
+  .rune-pedestal {
+    position: absolute;
+    bottom: 22px;
+    width: 118px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(250, 204, 21, 0.38) 0%, rgba(15, 23, 42, 0.88) 75%);
+    border: 2px solid rgba(250, 204, 21, 0.6);
+    box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+  }
+
+  .fighter-sprite-box {
+    position: relative;
+    z-index: 15;
+    width: 116px;
+    height: 116px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center bottom;
+    animation: idleBreath 2.1s ease-in-out infinite;
+  }
+
+  .fighter-sprite-box.enemy-facing {
+    transform: scaleX(-1);
+    animation: idleBreathEnemy 2.1s ease-in-out infinite;
+  }
+
+  @keyframes idleBreath {
+    0%, 100% { transform: translateY(0px) scaleY(1); }
+    50% { transform: translateY(-4px) scaleY(1.03); }
+  }
+
+  @keyframes idleBreathEnemy {
+    0%, 100% { transform: scaleX(-1) translateY(0px) scaleY(1); }
+    50% { transform: scaleX(-1) translateY(-4px) scaleY(1.03); }
+  }
+
+  .anim-lunge-right {
+    animation: lungeRight 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    z-index: 35;
+  }
+
+  .anim-lunge-left {
+    animation: lungeLeft 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    z-index: 35;
+  }
+
+  @keyframes lungeRight {
+    0% { transform: translateX(0) scale(1) rotate(0deg); }
+    16% { transform: translateX(-18px) scale(1.08, 0.92) rotate(-7deg); }
+    42% { transform: translateX(210px) translateY(-14px) scale(1.24) rotate(9deg); filter: drop-shadow(0 0 22px #fde047) brightness(1.35); }
+    68% { transform: translateX(165px) translateY(-4px) scale(1.12) rotate(3deg); }
+    100% { transform: translateX(0) scale(1) rotate(0deg); }
+  }
+
+  @keyframes lungeLeft {
+    0% { transform: scaleX(-1) translateX(0) scale(1) rotate(0deg); }
+    16% { transform: scaleX(-1) translateX(-18px) scale(1.08, 0.92) rotate(-7deg); }
+    42% { transform: scaleX(-1) translateX(210px) translateY(-14px) scale(1.24) rotate(9deg); filter: drop-shadow(0 0 22px #fde047) brightness(1.35); }
+    68% { transform: scaleX(-1) translateX(165px) translateY(-4px) scale(1.12) rotate(3deg); }
+    100% { transform: scaleX(-1) translateX(0) scale(1) rotate(0deg); }
+  }
+
+  .afterimage-ghost {
+    position: absolute;
+    inset: 0;
+    width: 116px;
+    height: 116px;
+    pointer-events: none;
+    z-index: 25;
+    opacity: 0.72;
+    filter: brightness(1.6) drop-shadow(0 0 12px var(--ghost-tint, #fde047));
+    animation: ghostFade 0.44s ease-out forwards;
+  }
+
+  @keyframes ghostFade {
+    0% { opacity: 0.75; transform: translateX(var(--ghost-x, 0px)) scaleX(var(--ghost-dir, 1)) scale(1.06); }
+    100% { opacity: 0; transform: translateX(calc(var(--ghost-x, 0px) + var(--ghost-drift, 32px))) scaleX(var(--ghost-dir, 1)) scale(0.92); }
+  }
+
+  .anim-hit-shake {
+    animation: hitShake 0.46s ease-in-out !important;
+  }
+
+  @keyframes hitShake {
+    0%, 100% { transform: translateX(0); filter: none; }
+    18% { transform: translateX(-18px) scale(1.1, 0.9); filter: brightness(2.5) sepia(1) hue-rotate(-50deg) saturate(7); }
+    42% { transform: translateX(16px) scale(0.95, 1.06); filter: brightness(2.1) sepia(1) hue-rotate(-50deg) saturate(5); }
+    68% { transform: translateX(-10px); filter: brightness(1.4); }
+  }
+
+  .anim-counter-deflect {
+    animation: counterDeflect 0.56s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    z-index: 36;
+  }
+
+  @keyframes counterDeflect {
+    0% { transform: scale(1); }
+    25% { transform: scale(1.3) translateY(-12px); filter: drop-shadow(0 0 24px #e879f9) brightness(1.7); }
+    55% { transform: translateX(48px) scale(1.18); filter: drop-shadow(0 0 18px #fde047) brightness(1.4); }
+    100% { transform: scale(1); }
+  }
+
+  .anim-cast-glow {
+    animation: castGlow 0.58s ease-out !important;
+    z-index: 34;
+  }
+
+  @keyframes castGlow {
+    0% { transform: scale(1); }
+    35% { transform: translateY(-18px) scale(1.2); filter: drop-shadow(0 0 24px #38bdf8) brightness(1.55); }
+    70% { transform: translateY(-10px) scale(1.12); filter: drop-shadow(0 0 16px #c084fc) brightness(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  .nano-toast {
+    position: fixed;
+    top: 44px;
+    right: 16px;
+    z-index: 200;
+    background: linear-gradient(135deg, rgba(24, 34, 64, 0.96), rgba(15, 23, 42, 0.98));
+    border: 2px solid #facc15;
+    color: #fef08a;
+    font-size: 13px;
+    font-weight: 900;
+    padding: 7px 14px;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), 0 0 16px rgba(250, 204, 21, 0.35);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .fighter-label-tag {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid rgba(250, 204, 21, 0.6);
+    color: #fef08a;
+    z-index: 16;
+    white-space: nowrap;
+  }
+
+  .vanguard-zone {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+  }
+
+  .vanguard-slot-card {
+    border-radius: 9px;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+    position: relative;
+  }
+
+  .vanguard-slot-card.empty-slot {
+    border: 1.5px dashed rgba(250, 204, 21, 0.42);
+    background: rgba(15, 23, 42, 0.52);
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 800;
+    min-height: 76px;
+    justify-content: center;
+  }
+
+  .vanguard-slot-card.filled-slot {
+    border: 2px solid #38bdf8;
+    background: radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.28), rgba(10, 26, 46, 0.94));
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  }
+
+  .vanguard-pet-name {
+    font-size: 11px;
+    font-weight: 900;
+    color: #f0f9ff;
+    line-height: 1.1;
+  }
+
+  .vanguard-hp-track {
+    width: 84%;
+    height: 5px;
+    background: #0c4a6e;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(125, 211, 252, 0.45);
+  }
+
+  .vanguard-hp-fill {
+    height: 100%;
+    background: #38bdf8;
+    transition: width 0.25s ease;
+  }
+
+  .vanguard-pet-meta {
+    font-size: 10px;
+    font-weight: 800;
+    color: #bae6fd;
+  }
+
+  .center-showdown-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .showdown-banner {
+    background: linear-gradient(90deg, rgba(146, 64, 14, 0.92), rgba(250, 204, 21, 0.96), rgba(146, 64, 14, 0.92));
+    color: #171104;
+    font-weight: 900;
+    font-size: 12.5px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    border: 1px solid #fef08a;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .clash-cards-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .clash-center-hub {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 84px;
+  }
+
+  .clash-vs {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    text-shadow: 0 0 12px rgba(250, 204, 21, 0.75);
+  }
+
+  .verdict-badge {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1.5px solid #facc15;
+    color: #fef08a;
+    white-space: nowrap;
+  }
+
+  .showdown-slot-box {
+    width: 138px;
+    height: 188px;
+    perspective: 1100px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .flip-card-inner.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card-face {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 12px;
+  }
+
+  .flip-card-front {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card-front .tcg-card {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    padding: 5px 6px;
+    gap: 3px;
+  }
+
+  .flip-card-front .tcg-card .card-art-box {
+    height: 46px;
+  }
+
+  .flip-card-front .tcg-card .card-art-box img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .flip-card-front .tcg-card .card-desc {
+    font-size: 10.5px;
+    line-height: 1.22;
+    padding: 3px 4px;
+  }
+
+  .bluff-back-card {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    padding: 7px;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(225, 29, 72, 0.32) 0%, rgba(49, 16, 66, 0.92) 55%, rgba(12, 15, 32, 0.98) 100%),
+      repeating-linear-gradient(45deg, rgba(250, 204, 21, 0.06) 0px, rgba(250, 204, 21, 0.06) 2px, transparent 2px, transparent 10px);
+    border: 2px solid #d4af37;
+    box-shadow:
+      0 0 0 1.5px #78350f,
+      0 8px 18px rgba(0, 0, 0, 0.65),
+      inset 0 0 0 3px rgba(254, 240, 138, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .bluff-back-card.is-ready {
+    border-color: #fde047;
+    box-shadow:
+      0 0 0 2px #facc15,
+      0 0 20px rgba(250, 204, 21, 0.55),
+      inset 0 0 14px rgba(250, 204, 21, 0.25);
+  }
+
+  .bluff-corner-gem {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 900;
+    color: #fde68a;
+  }
+
+  .bluff-back-emblem {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid #facc15;
+    box-shadow: 0 0 0 3px rgba(133, 77, 14, 0.75), inset 0 0 12px rgba(250, 204, 21, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    color: #fef08a;
+    background: radial-gradient(circle, rgba(190, 18, 60, 0.45), rgba(15, 23, 42, 0.92));
+  }
+
+  .bluff-back-title {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #fef08a;
+    letter-spacing: 0.8px;
+    text-shadow: 0 1px 0 #78350f;
+  }
+
+  .bluff-back-status {
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #cbd5e1;
+  }
+
+  .bluff-back-card.is-ready .bluff-back-status {
+    background: #facc15;
+    color: #171104;
+    border-color: #fef9c3;
+  }
+
+  .battle-log-box {
+    width: 100%;
+    max-width: 460px;
+    height: 26px;
+    min-height: 26px;
+    padding: 2px 9px;
+    overflow-y: auto;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #e2e8f0;
+    background: rgba(6, 10, 20, 0.88);
+    border: 1px solid rgba(250, 204, 21, 0.32);
+    border-radius: 7px;
+  }
+
+  .log-entry { margin-bottom: 1px; }
+  .log-entry.highlight { color: #fde68a; font-weight: 700; }
+
+  .result-banner {
+    padding: 5px 12px;
+    text-align: center;
+    border-radius: 9px;
+    background: rgba(250, 204, 21, 0.2);
+    border: 2px solid var(--gold-main);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .result-banner h4 {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--gold-bright);
+  }
+
+  /* ==========================================================================
+     3. ORNATE 16-BIT ARCANE TCG CARDS & BOTTOM 2-CARD HAND DOCK (178PX)
+     ========================================================================== */
+  .tcg-card {
+    width: 176px;
+    min-height: 192px;
+    border-radius: 12px;
+    padding: 6px 7px;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.14), transparent 60%),
+      linear-gradient(165deg, #172038 0%, #0b1021 100%);
+    border: 2px solid #d4af37;
+    box-shadow:
+      0 0 0 1.5px #78350f,
+      0 10px 20px rgba(0, 0, 0, 0.68),
+      inset 0 0 0 2.5px rgba(254, 240, 138, 0.14);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .tcg-card.type-attack {
+    border-color: #fb7185;
+    box-shadow: 0 0 0 1.5px #881337, 0 10px 20px rgba(0, 0, 0, 0.68), inset 0 0 0 2.5px rgba(251, 113, 133, 0.18);
+    background: radial-gradient(circle at 50% 20%, rgba(225, 29, 72, 0.22), transparent 62%), linear-gradient(165deg, #271324 0%, #0d1224 100%);
+  }
+  .tcg-card.type-counter {
+    border-color: #c084fc;
+    box-shadow: 0 0 0 1.5px #581c87, 0 10px 20px rgba(0, 0, 0, 0.68), inset 0 0 0 2.5px rgba(192, 132, 252, 0.18);
+    background: radial-gradient(circle at 50% 20%, rgba(147, 51, 234, 0.22), transparent 62%), linear-gradient(165deg, #211438 0%, #0d1224 100%);
+  }
+  .tcg-card.type-special {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 1.5px #075985, 0 10px 20px rgba(0, 0, 0, 0.68), inset 0 0 0 2.5px rgba(56, 189, 248, 0.18);
+    background: radial-gradient(circle at 50% 20%, rgba(2, 132, 199, 0.22), transparent 62%), linear-gradient(165deg, #0f2136 0%, #0d1224 100%);
+  }
+
+  .tcg-card::before {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -130%;
+    width: 65%;
+    height: 180%;
+    background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.28), transparent);
+    transform: rotate(24deg);
+    transition: left 0.48s ease;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .tcg-card:hover::before { left: 155%; }
+
+  .card-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid rgba(250, 204, 21, 0.24);
+  }
+
+  .card-type-badge {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 5px;
+    color: #ffffff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  }
+
+  .badge-attack { background: linear-gradient(180deg, #f43f5e, #be123c); }
+  .badge-counter { background: linear-gradient(180deg, #a855f7, #6b21a8); }
+  .badge-special { background: linear-gradient(180deg, #0ea5e9, #0369a1); }
+
+  .card-stat-badge {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.26), rgba(180, 83, 9, 0.34));
+    border: 1px solid rgba(253, 224, 71, 0.65);
+    color: #fef08a;
+  }
+
+  .card-art-box {
+    width: 100%;
+    height: 58px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(212, 175, 55, 0.62);
+    background:
+      radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.22), rgba(7, 11, 24, 0.96)),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 4px);
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px;
+  }
+
+  .card-title-banner {
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.92));
+    border: 1px solid rgba(250, 204, 21, 0.36);
+    border-radius: 6px;
+    padding: 2px 6px;
+    text-align: center;
+  }
+
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    color: #fef9c3;
+    line-height: 1.2;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  }
+
+  .card-desc {
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: #f1f5f9;
+    background: rgba(7, 11, 24, 0.78);
+    border-radius: 7px;
+    padding: 4px 6px;
+    border: 1px solid rgba(212, 175, 55, 0.26);
+    word-break: keep-all;
+    text-align: center;
+  }
+
+  .hand-dock {
+    height: 178px;
+    min-height: 178px;
+    padding: 5px 14px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .hand-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hand-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    color: var(--gold-bright);
+  }
+
+  .hand-dock-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .hand-cards-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .hand-action-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-width: 158px;
+  }
+
+  .hand-action-col .px-btn {
+    padding: 8px 14px;
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  #playerHandRow .tcg-card {
+    width: 280px;
+    min-height: 136px;
+    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 8px;
+    row-gap: 4px;
+    align-items: stretch;
+  }
+
+  #playerHandRow .tcg-card .card-top-bar {
+    grid-column: 1 / -1;
+  }
+
+  #playerHandRow .tcg-card .card-art-box {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    width: 70px;
+    height: 92px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px;
+  }
+
+  #playerHandRow .tcg-card .card-art-box img {
+    width: 40px;
+    height: 40px;
+  }
+
+  #playerHandRow .tcg-card .card-title-banner {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+    padding: 2px 7px;
+  }
+
+  #playerHandRow .tcg-card .card-desc {
+    grid-column: 2;
+    grid-row: 3;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 11.5px;
+    line-height: 1.3;
+    padding: 4px 7px;
+  }
+
+  .hand-card-slot {
+    cursor: pointer;
+    transition: transform 0.16s ease;
+  }
+
+  .hand-card-slot:nth-child(1) .tcg-card { transform: rotate(-1.2deg); }
+  .hand-card-slot:nth-child(2) .tcg-card { transform: rotate(1.2deg); }
+
+  .hand-card-slot:hover .tcg-card {
+    transform: translateY(-5px) rotate(0deg) scale(1.02);
+    box-shadow:
+      0 0 0 2px #fde047,
+      0 14px 24px rgba(0, 0, 0, 0.78),
+      0 0 18px rgba(250, 204, 21, 0.45);
+  }
+
+  .hand-card-slot.selected .tcg-card {
+    transform: translateY(-7px) rotate(0deg) scale(1.03);
+    border-color: #fef08a;
+    box-shadow:
+      0 0 0 2.5px #facc15,
+      0 14px 24px rgba(250, 204, 21, 0.52);
+  }
+
+  .float-popup.dmg, .float-popup.heal, .float-popup.poison { font-size: 23px; text-shadow: 0 0 6px rgba(0,0,0,0.8); }
+  .turn-recap { display: flex; flex-wrap: nowrap; gap: 4px; align-items: stretch; margin: 3px 0 2px; font-size: 16px; font-weight: 900; }
+  .turn-recap .rc-cell { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 7px; border-radius: 6px; border: 1.5px solid currentColor; background: rgba(15, 23, 42, 0.85); white-space: nowrap; line-height: 1.35; }
+  .turn-recap .rc-cell .rc-lab { color: #94a3b8; font-weight: 700; font-size: 12.5px; }
+  .turn-recap .rc-cell.zero { opacity: 0.38; }
+  .turn-recap .rc-dealt { color: #fb923c; }
+  .turn-recap .rc-dmg { color: #ef4444; }
+  .turn-recap .rc-poison { color: #c084fc; }
+  .turn-recap .rc-heal { color: #a3e635; }
+  .float-popup {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    font-weight: 900;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1.5px solid currentColor;
+    white-space: nowrap;
+    z-index: 50;
+    pointer-events: none;
+    animation: floatUp 2.6s ease-out forwards;
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, 6px); }
+    70% { opacity: 1; transform: translate(-50%, -14px); }
+    100% { opacity: 0; transform: translate(-50%, -26px); }
+  }
+
+  /* ==========================================================================
+     4. MODALS (1-STEP PHYSICAL SWAP & 20,000-MATCH AI SIMULATOR)
+     ========================================================================== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 6, 15, 0.84);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    z-index: 120;
+  }
+
+  .modal-panel {
+    width: 100%;
+    max-width: 780px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid rgba(250, 204, 21, 0.28);
+    padding-bottom: 8px;
+  }
+
+  .modal-header h3 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--gold-bright);
+  }
+
+  .swap-hand-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    justify-items: center;
+  }
+
+  .swap-preview-box {
+    background: rgba(6, 10, 20, 0.85);
+    border: 1.5px solid rgba(232, 121, 249, 0.55);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .swap-compare-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .sim-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+  }
+
+  .sim-stat-card {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(250, 204, 21, 0.35);
+    border-radius: 10px;
+    padding: 9px;
+    text-align: center;
+  }
+
+  .sim-stat-name { font-size: 13px; font-weight: 800; color: #e2e8f0; }
+  .sim-stat-wr { font-size: 19px; font-weight: 900; color: #fde047; margin: 3px 0; }
+  .sim-stat-sub { font-size: 12px; color: #94a3b8; }
+
+  .matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    text-align: center;
+  }
+
+  .matrix-table th, .matrix-table td {
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 6px 8px;
+  }
+
+  .matrix-table th {
+    background: rgba(30, 41, 59, 0.95);
+    color: #fde68a;
+  }
+
+  /* ===== MOBILE: PC 화면(1280x720)을 그대로 축소해서 표시 ===== */
+  html, body { touch-action: manipulation; overscroll-behavior: none; }
+  @supports (height: 100dvh) {
+    html, body { height: 100dvh; max-height: 100dvh; }
+  }
+  body { position: relative; }
+  .app-shell.fit {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1280px;
+    height: 720px;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    transform-origin: center center;
+  }
+  #rotateHint {
+    position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); z-index: 90; pointer-events: none;
+    background: rgba(5, 8, 17, 0.92); border: 1.5px solid var(--gold-main);
+    color: var(--gold-bright); font-size: 13px; font-weight: 800;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Top Utility Bar (36px) -->
+  <header class="gold-frame app-header">
+    <div class="brand-title">
+      <h1>BLUFF ARENA: 아케인 퀸즈</h1>
+      <span class="header-turn-pill hidden" id="headerTurnBadge">🕰️ TURN 1</span>
+      <span class="header-rps-hint">⚔️ 공격 &gt; 🔮 특수 &gt; ⚡ 반격 &gt; ⚔️ 공격</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="px-btn" id="btnOpenSimHeader">📊 AI 승률 시뮬레이터 (20,000판)</button>
+      <button type="button" class="px-btn px-btn-secondary hidden" id="btnBackLobby">🏠 로비</button>
+    </div>
+  </header>
+
+
+  <!-- Lobby Screen -->
+  <main id="lobbyScreen">
+    <section class="gold-frame lobby-banner">
+      <div>
+        <h2>👑 출전할 영웅을 선택하세요</h2>
+        <p>시작 HP 30 · 방어 카드 제거 · 3가지 분류(공격 / 특수 / 반격) 3각 상성 심리전</p>
+      </div>
+      <div class="rps-bar">
+        <span class="rps-pill">⚔️ 공격 &gt; 🔮 특수</span>
+        <span class="rps-pill">🔮 특수 &gt; ⚡ 반격 (반격 헛침)</span>
+        <span class="rps-pill">⚡ 반격 &gt; ⚔️ 공격 (무효화 + 반격)</span>
+      </div>
+    </section>
+
+    <section class="hero-grid" id="heroGrid"></section>
+
+    <section class="gold-frame lobby-footer">
+      <div class="enemy-select-box">
+        <label for="enemyHeroSelect">상대 AI 영웅:</label>
+        <select id="enemyHeroSelect"></select>
+        <span id="selectedMatchupLabel" style="color:#fde68a;"></span>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="px-btn px-btn-secondary" id="btnOpenSimLobby">📊 AI 승률 시뮬레이터 (20,000판)</button>
+        <button type="button" class="px-btn" id="btnNetOpen">👥 친구 대결</button>
+        <button type="button" class="px-btn" id="btnStartBattle">⚔️ 결투 시작 (BATTLE START)</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Single-Screen 100vh Left-vs-Right Battle Arena -->
+  <section id="battleScreen" class="hidden">
+    <div class="gold-frame top-battle-hud">
+      <div class="hud-side">
+        <div class="hud-top-row">
+          <span class="hud-hero-title" id="playerNameText">엘프 에일리아</span>
+          <span class="hud-hp-num" id="playerHpText">HP 30 / 30</span>
+          <span class="hud-dg-badge" id="playerDeckInfo">DECK 3 · GRAVE 0</span>
+        </div>
+        <div class="hp-bar-track">
+          <div class="hp-bar-fill" id="playerHpBar" style="width:100%;"></div>
+        </div>
+        <div class="turn-recap" id="playerRecap"></div>
+        <div class="status-pills" id="playerStatusPills"></div>
+      </div>
+
+      <div class="hud-center-badge">
+        <span>3각 상성 결투</span>
+        <span style="font-size:11px; color:#cbd5e1;">공격&gt;특수&gt;반격</span>
+      </div>
+
+      <div class="hud-side right-side">
+        <div class="hud-top-row">
+          <span class="hud-dg-badge" id="enemyDeckInfo">DECK 3 · GRAVE 0</span>
+          <span class="hud-hp-num" id="enemyHpText">HP 30 / 30</span>
+          <span class="hud-hero-title" id="enemyNameText">마법사 셀레네</span>
+        </div>
+        <div class="hp-bar-track">
+          <div class="hp-bar-fill" id="enemyHpBar" style="width:100%;"></div>
+        </div>
+        <div class="turn-recap" id="enemyRecap" style="justify-content:flex-end;"></div>
+        <div class="status-pills" id="enemyStatusPills" style="justify-content:flex-end;"></div>
+      </div>
+    </div>
+
+    <div class="gold-frame arena-stage" id="arenaStage">
+      <div class="rune-ring"></div>
+      <canvas id="vfx-canvas"></canvas>
+
+      <div class="arena-lanes">
+        <div class="fighter-pedestal-col" id="playerPedestalCol">
+          <div class="rune-pedestal"></div>
+          <div class="fighter-sprite-box" id="playerFighterSprite"></div>
+          <div class="fighter-label-tag" id="playerPedestalName">PLAYER</div>
+        </div>
+
+        <div class="vanguard-zone" id="playerVanguardZone"></div>
+
+        <div class="center-showdown-zone">
+          <div class="showdown-banner" id="showdownBanner">✨ 카드 오픈! SHOWDOWN — 내 손패 2장 중 1장을 고르세요</div>
+          <div class="clash-cards-row">
+            <div class="showdown-slot-box" id="playerShowdownSlot">
+              <div class="flip-card-inner" id="playerFlipInner">
+                <div class="flip-card-face flip-card-back" id="playerFlipBack"></div>
+                <div class="flip-card-face flip-card-front" id="playerFlipFront"></div>
+              </div>
+            </div>
+            <div class="clash-center-hub">
+              <div class="clash-vs">VS</div>
+              <div class="verdict-badge hidden" id="clashVerdictBadge">대기 중</div>
+            </div>
+            <div class="showdown-slot-box" id="enemyShowdownSlot">
+              <div class="flip-card-inner" id="enemyFlipInner">
+                <div class="flip-card-face flip-card-back" id="enemyFlipBack"></div>
+                <div class="flip-card-face flip-card-front" id="enemyFlipFront"></div>
+              </div>
+            </div>
+          </div>
+          <div class="battle-log-box" id="battleLogBox"></div>
+          <div id="matchEndBanner" class="result-banner hidden"></div>
+        </div>
+
+        <div class="vanguard-zone" id="enemyVanguardZone"></div>
+
+        <div class="fighter-pedestal-col" id="enemyPedestalCol">
+          <div class="rune-pedestal"></div>
+          <div class="fighter-sprite-box enemy-facing" id="enemyFighterSprite"></div>
+          <div class="fighter-label-tag" id="enemyPedestalName">ENEMY AI</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="gold-frame hand-dock">
+      <div class="hand-header">
+        <div class="hand-title">🃏 내 손패 (최대 2장 무작위 드로우 · 카드를 고른 뒤 [⚔️ 카드 오픈!]을 누르세요)</div>
+        <div style="font-size:12px; color:#fde68a; font-weight:800;" id="handHintText">카드를 클릭하여 선택</div>
+      </div>
+      <div class="hand-dock-body">
+        <div class="hand-cards-row" id="playerHandRow"></div>
+        <div class="hand-action-col">
+          <button type="button" class="px-btn" id="btnConfirmCard" disabled>⚔️ 카드 오픈!</button>
+          <button type="button" class="px-btn px-btn-swap hidden" id="btnOpenSwapModal">🔄 인술 패 교체</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+  <div id="nanoToast" class="nano-toast hidden">🍌 나노 바나나 스프라이트 생성 중...</div>
+  <!-- 1-Step Physical Card Swap Modal (Ninja Kasumi) -->
+  <div class="modal-backdrop hidden" id="swapModal">
+    <div class="gold-frame modal-panel">
+      <div class="modal-header">
+        <h3>🔄 인술 패 교체 — 바꿀 내 카드 1장을 선택하세요</h3>
+        <button type="button" class="px-btn px-btn-secondary" id="btnCloseSwapModal">닫기</button>
+      </div>
+      <p style="margin:0; font-size:13.5px; color:#cbd5e1;">
+        현재 손패 2장 중 1장을 클릭하면 다음 덱 카드 실물이 나란히 나타나며 즉시 교체됩니다.
+      </p>
+      <div class="swap-hand-grid" id="swapHandCards"></div>
+      <div class="swap-preview-box hidden" id="swapPreviewArea">
+        <div style="font-size:14px; font-weight:900; color:#f5d0fe;" id="swapPreviewLabel"></div>
+        <div class="swap-compare-row" id="swapCompareSlots"></div>
+        <button type="button" class="px-btn px-btn-swap" id="btnExecuteSwap">✅ 이 카드로 즉시 교체</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friend Match (Multiplayer) Modal -->
+  <div class="modal-backdrop hidden" id="netModal">
+    <div class="gold-frame modal-panel">
+      <div class="modal-header">
+        <h3>👥 친구 대결</h3>
+        <button type="button" class="px-btn px-btn-secondary" id="btnCloseNetModal">닫기</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:13px; color:#cbd5e1;">내 영웅은 로비에서 고른 영웅으로 싸워요. 방장이 방을 만들고 코드를 알려주세요.</div>
+        <button type="button" class="px-btn" id="btnNetCreate">🏠 방 만들기 (내가 방장)</button>
+        <div id="netCodeBox" style="font-size:26px; font-weight:900; letter-spacing:6px; text-align:center; color:#fde68a;"></div>
+        <div style="display:flex; gap:8px;">
+          <input id="netCodeInput" maxlength="4" placeholder="방 코드 4자리" style="flex:1; padding:8px; font-size:16px; text-transform:uppercase; border-radius:6px; border:1px solid #64748b; background:#0f172a; color:#f1f5f9;">
+          <button type="button" class="px-btn" id="btnNetJoin">🚪 참가</button>
+        </div>
+        <div id="netStatus" style="font-size:13px; color:#93c5fd; min-height:34px; white-space:pre-line;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Beast Summon Choice Modal -->
+  <div class="modal-backdrop hidden" id="beastModal">
+    <div class="gold-frame modal-panel">
+      <div class="modal-header">
+        <h3>🐾 야수 소환 — 소환할 펫을 고르세요</h3>
+        <button type="button" class="px-btn px-btn-secondary" id="btnCloseBeastModal">취소</button>
+      </div>
+      <div id="beastChoiceRow" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- 20,000-Match AI Win-Rate Simulator Modal -->
+  <div class="modal-backdrop hidden" id="simModal">
+    <div class="gold-frame modal-panel">
+      <div class="modal-header">
+        <h3>📊 5인 영웅 AI 승률 시뮬레이션 (20,000판)</h3>
+        <button type="button" class="px-btn px-btn-secondary" id="btnCloseSimModal">닫기</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:13.5px; color:#cbd5e1;">20개 순서쌍 매치업 × 각 1,000판(총 20,000판) 최신 3각 상성(공격&gt;특수&gt;반격) 엔진 시뮬레이션</span>
+        <button type="button" class="px-btn" id="btnRunSimAgain">⚡ 시뮬레이션 재실행</button>
+      </div>
+      <div class="sim-summary-grid" id="simSummaryGrid"></div>
+      <div style="overflow-x:auto;">
+        <table class="matrix-table" id="simMatrixTable"></table>
+      </div>
+    </div>
+  </div>
+
+
+<script>
+/* ============================================================================
+   1. UNIFIED 3-TYPE RPS SYSTEM (공격 > 특수 > 반격 > 공격) & 5 HERO KITS
+   ============================================================================ */
+const BEAST_SUMMON_POOL = [
+  { name: '백호', hp: 4, maxHp: 4, atk: 2, isAoE: false, sprite: 'white_tiger' },
+  { name: '폭풍매', hp: 3, maxHp: 3, atk: 1, isAoE: true, sprite: 'storm_hawk' },
+  { name: '코끼리', hp: 6, maxHp: 6, atk: 0, isAoE: false, sprite: 'war_elephant' }
+];
+
+const HEROES = [
+  {
+    id: 'elf',
+    name: '엘프 에일리아',
+    role: '🏹 쌍궁 2×2 연사 · 6딜 저격 · HP 4 숲정령 · 평온 회복(무피해 시)',
+    color: '#34d399',
+    maxHp: 29,
+    maxPets: 1,
+    desc: '첫 발로 전위 소환수를 처치하면 남은 1발이 다음 타겟으로 연쇄되는 쌍궁 연사(2×2), 6딜 저격, HP 4 숲정령, 무피해 시 회복 + 스택 정화(자연의 평온)를 사용합니다.',
+    cards: [
+      {
+        name: '쌍궁 연사',
+        type: 'attack',
+        value: 4,
+        hits: 2,
+        perHit: 2,
+        artKey: 'twin_arrows',
+        tag: '2×2연사',
+        desc: '2 피해 × 2발. 첫 발로 소환수 처치 시 남은 1발이 다음 타겟으로 연쇄'
+      },
+      {
+        name: '정령의 저격 일격',
+        type: 'attack',
+        value: 6,
+        artKey: 'sniper_arrow',
+        tag: '피해 6',
+        desc: '단일 대상에게 6 피해를 가하는 강력한 저격'
+      },
+      {
+        name: '치유의 숲정령',
+        type: 'special',
+        value: 4,
+        artKey: 'elf_spirit',
+        tag: 'HP 4 정령',
+        summonInfo: { name: '치유의 숲정령', hp: 4, maxHp: 4, atk: 0, healHero: 2, sprite: 'elf_spirit' },
+        desc: '전위에 HP 4 숲정령 소환 (매 턴 종료 시 주인 HP +2 회복)'
+      },
+      {
+        name: '자연의 평온',
+        type: 'special',
+        value: 2,
+        noDamageHeal: 3,
+        calmCleanse: true,
+        artKey: 'forest_shot',
+        tag: '무피해 시 회복 +3·정화',
+        desc: '이번 턴 피해를 입지 않았다면 턴 종료 시 체력 +3 회복, 내 독과 상대의 비전·피해 감소·강화·교체 스택을 각 1 감소. 피해를 입으면 아무 효과 없음'
+      },
+      {
+        name: '바람의 반격',
+        type: 'counter',
+        value: 3,
+        artKey: 'wind_counter',
+        tag: '반격 3',
+        desc: '상대 공격 무효화 + 3 피해 반격'
+      }
+    ]
+  },
+  {
+    id: 'ninja',
+    name: '닌자 카스미',
+    role: '🗡️ 관통 독(최대 5) · 공격 복제 분신 · 패 교체',
+    color: '#e879f9',
+    maxHp: 26,
+    maxPets: 1,
+    desc: '전위에 내 공격을 따라하는 HP 4 그림자 분신을 소환하고, 반격 성공 시 패 1장 교체, 소환 무시 독(최대 5)과 독 비례 폭발 피해를 사용합니다.',
+    cards: [
+      {
+        name: '그림자 표창',
+        type: 'attack',
+        value: 2,
+        poisonAdd: 1,
+        artKey: 'toxic_dagger',
+        tag: '피해 2+독1',
+        desc: '2 피해 + 독 +1'
+      },
+      {
+        name: '암살 일격',
+        type: 'attack',
+        value: 4,
+        poisonAdd: 1,
+        artKey: 'shadow_slash',
+        tag: '피해 4+독1',
+        desc: '4 피해 + 독 +1'
+      },
+      {
+        name: '연막 분신술',
+        type: 'special',
+        value: 4,
+        artKey: 'shadow_clone',
+        tag: 'HP 4 분신',
+        summonInfo: { name: '그림자 분신', hp: 4, maxHp: 4, atk: 0, mirrorAttack: true, sprite: 'shadow_clone' },
+        desc: '전위에 HP 4 분신 소환. 생존 중 본체 공격 시 분신도 따라함 (반격 피격 공유)'
+      },
+      {
+        name: '맹독 개화',
+        type: 'special',
+        value: 4,
+        poisonBurst: true,
+        artKey: 'poison_darts',
+        tag: '독 0~5 → 피해 2~7',
+        desc: '상대 독 스택에 비례한 피해 (독 0→2, 1→3, 2→4, 3→5, 4→6, 5→7). 데미지 감소 무시(고정 피해). 특수기라 반격 불가·분신 복제 없음'
+      },
+      {
+        name: '역습의 인술',
+        type: 'counter',
+        value: 4,
+        poisonAdd: 1,
+        swapOnCounter: true,
+        artKey: 'smoke_counter',
+        tag: '반격 4+독1',
+        desc: '상대 공격 무효화 + 4 피해 반격 + 독 +1. 반격 성공 시에만 인술 패 1회 교체'
+      }
+    ]
+  },
+  {
+    id: 'beast',
+    name: '짐승왕 발칸',
+    role: '🐾 상·하 2펫 슬롯 · 백호/폭풍매/코끼리 선택 소환',
+    color: '#fbbf24',
+    maxHp: 30,
+    maxPets: 2,
+    desc: '상·하 2칸 펫 슬롯(최대 2마리)에 백호(HP 4/딜 2), 폭풍매(HP 3/광역 1), 코끼리(HP 6/딜 0) 중 원하는 펫을 골라 소환해 함께 싸웁니다.',
+    cards: [
+      {
+        name: '야수 발톱',
+        type: 'attack',
+        value: 3,
+        artKey: 'beast_claws',
+        tag: '1타 3피해',
+        desc: '체력 높은 소환수 우선 1타 3 피해 공격'
+      },
+      {
+        name: '포식자의 돌진',
+        type: 'attack',
+        value: 5,
+        artKey: 'pack_roar',
+        tag: '피해 5',
+        desc: '체력 높은 소환수 우선 5 피해 강타'
+      },
+      {
+        name: '맹수의 포효',
+        type: 'special',
+        value: 2,
+        stunEnemyPets: true,
+        artKey: 'beast_roar',
+        tag: '상대 펫 기절 1턴',
+        desc: '상대 펫 전원을 1턴 기절시켜 행동·오라·분신 복제를 막음 (처치 아님)'
+      },
+      {
+        name: '야수 소환',
+        type: 'special',
+        value: 4,
+        randomBeastSummon: true,
+        artKey: 'white_tiger',
+        tag: '펫 3종 중 선택',
+        desc: '백호(HP4/딜2), 폭풍매(HP3/광역1), 코끼리(HP6/딜0) 중 원하는 1마리를 골라 소환'
+      },
+      {
+        name: '야성 반격',
+        type: 'counter',
+        value: 4,
+        artKey: 'wild_counter',
+        tag: '반격 4',
+        desc: '상대 공격 무효화 + 4 피해 반격'
+      }
+    ]
+  },
+  {
+    id: 'warrior',
+    name: '기사 가레스',
+    role: '⚔️ 대검 강타 & 전장의 깃발(+2 상시 강화)',
+    color: '#60a5fa',
+    maxHp: 33,
+    maxPets: 1,
+    desc: '전위에 HP 3 깃발을 세워 생존하는 동안 모든 공격 피해를 +2 강화하고, 묵직한 대검과 철벽 반격으로 압박합니다.',
+    cards: [
+      {
+        name: '대검 횡베기',
+        type: 'attack',
+        value: 4,
+        artKey: 'greatsword',
+        tag: '피해 4',
+        desc: '체력 높은 소환수 우선 4 피해'
+      },
+      {
+        name: '파멸의 일격',
+        type: 'attack',
+        value: 7,
+        artKey: 'shatter_strike',
+        tag: '피해 7',
+        desc: '체력 높은 소환수 우선 7 강타 피해'
+      },
+      {
+        name: '전장의 깃발',
+        type: 'special',
+        value: 3,
+        artKey: 'war_banner',
+        tag: 'HP 3 깃발',
+        summonInfo: { name: '전장의 깃발', hp: 3, maxHp: 3, atk: 0, auraAtkBonus: 2, sprite: 'war_banner' },
+        desc: '전위에 HP 3 깃발 소환. 깃발이 존재하는 동안 모든 공격 피해 +2 강화'
+      },
+      {
+        name: '투지 고취',
+        type: 'special',
+        value: 3,
+        guardAmount: 3,
+        artKey: 'guardian_counter',
+        tag: '피해 -3 (1회)',
+        desc: '다음에 받는 피해 1회를 3 감소'
+      },
+      {
+        name: '철벽 반격',
+        type: 'counter',
+        value: 4,
+        artKey: 'shield_counter',
+        tag: '반격 4',
+        desc: '상대 공격 무효화 + 4 피해 반격'
+      }
+    ]
+  },
+  {
+    id: 'mage',
+    name: '마법사 셀레네',
+    role: '🔮 이월 메테오 스톰(3 + 비전×2) & 마나 골렘',
+    color: '#a78bfa',
+    maxHp: 24,
+    maxPets: 1,
+    desc: '마나 골렘과 마나 증폭으로 비전을 충전해, 기본 3 + (비전 × 2) 폭발 피해를 내리꽂고, 소환수를 처치하면 남은 피해가 다음 대상에게 이어지는 메테오 스톰을 시전합니다.',
+    cards: [
+      {
+        name: '아케인 볼트',
+        type: 'attack',
+        value: 4,
+        chargeGainOnHit: 1,
+        artKey: 'arcane_wave',
+        tag: '피해 4+비전1',
+        desc: '단일 대상에게 4 피해 + 비전 +1 충전'
+      },
+      {
+        name: '메테오 스톰',
+        type: 'attack',
+        value: 3,
+        meteorPerCharge: 2,
+        artKey: 'meteor_storm',
+        tag: '3 + 비전×2 관통',
+        desc: '기본 3 + (비전 × 2) 피해. 체력 높은 소환수 우선, 처치하면 남은 피해가 다음 대상에게 이어짐 (사용해도 비전은 유지)'
+      },
+      {
+        name: '마나 골렘',
+        type: 'special',
+        value: 4,
+        artKey: 'mana_golem',
+        tag: 'HP 4 골렘',
+        summonInfo: { name: '마나 골렘', hp: 4, maxHp: 4, atk: 0, endChargeGain: 2, sprite: 'mana_golem' },
+        desc: '전위에 HP 4 마나 골렘 소환. 존재하는 동안 매 턴 종료 시 비전 +2 충전'
+      },
+      {
+        name: '마나 증폭',
+        type: 'special',
+        value: 2,
+        chargeGain: 2,
+        artKey: 'arcane_focus',
+        tag: '비전 +2',
+        desc: '즉시 비전 +2 충전'
+      },
+      {
+        name: '마력 역류 반격',
+        type: 'counter',
+        value: 4,
+        chargeGain: 1,
+        artKey: 'magic_counter',
+        tag: '반격 4+비전1',
+        desc: '상대 공격 무효화 + 4 피해 반격 + 비전 +1 충전'
+      }
+    ]
+  }
+];
+
+const TYPE_META = {
+  attack: { label: '⚔️ 공격', badge: 'badge-attack', frame: 'type-attack' },
+  special: { label: '🔮 특수', badge: 'badge-special', frame: 'type-special' },
+  counter: { label: '⚡ 반격', badge: 'badge-counter', frame: 'type-counter' }
+};
+
+/* ============================================================================
+   2. SYNCHRONOUS 48x48 PIXEL ART SPRITE ENGINE + NANO BANANA UPGRADE
+   ============================================================================ */
+const SPRITE_CACHE = {};
+const NANO_SPRITE_CACHE = {};
+let isNanoUpgrading = false;
+
+function showNanoToast(msg, autoHideMs = 0) {
+  const toast = document.getElementById('nanoToast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.remove('hidden');
+  if (autoHideMs > 0) {
+    setTimeout(() => toast.classList.add('hidden'), autoHideMs);
+  }
+}
+
+function chromaKeyAndStickerizeImage(imgEl) {
+  const raw = document.createElement('canvas');
+  raw.width = 48;
+  raw.height = 48;
+  const rctx = raw.getContext('2d');
+  rctx.imageSmoothingEnabled = false;
+  rctx.drawImage(imgEl, 0, 0, 48, 48);
+
+  const imgData = rctx.getImageData(0, 0, 48, 48);
+  const d = imgData.data;
+  const bgR = d[0], bgG = d[1], bgB = d[2];
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const distCorner = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+    const isMagenta = r > 180 && b > 180 && g < 110;
+    const isChromaGreen = g > 190 && r < 110 && b < 110;
+    if (distCorner < 72 || isMagenta || isChromaGreen) {
+      d[i + 3] = 0;
+    } else {
+      d[i + 3] = 255;
+    }
+  }
+  rctx.putImageData(imgData, 0, 0);
+
+  return createStickerCanvas((ctx) => {
+    ctx.drawImage(raw, 0, 0);
+  });
+}
+
+async function generateNanoBananaHeroSprite(hero) {
+  const prompts = {
+    elf: '16-bit SNES pixel art SD chibi female elf archer queen with golden hair, emerald tunic, pointed ears, glowing spirit bow, centered full body sprite on solid flat #FF00FF magenta background, no text, crisp pixel edges',
+    ninja: '16-bit SNES pixel art SD chibi female kunoichi ninja with purple ponytail, crimson scarf, twin violet kunai daggers, centered full body sprite on solid flat #FF00FF magenta background, no text, crisp pixel edges',
+    beast: '16-bit SNES pixel art SD chibi muscular male beast king warlord with wild golden mane, strong jaw, wolf shoulder pauldrons, crimson cape, glowing claws, centered full body sprite on solid flat #FF00FF magenta background, no text, crisp pixel edges',
+    warrior: '16-bit SNES pixel art SD chibi broad-shouldered male knight commander with dark navy-silver helm and short hair, heavy silver-gold plate armor, crimson cape, greatsword, centered full body sprite on solid flat #FF00FF magenta background, no text, crisp pixel edges',
+    mage: '16-bit SNES pixel art SD chibi female arcane sorceress queen with witch hat, lavender hair, starry violet robe, floating crystal staff, centered full body sprite on solid flat #FF00FF magenta background, no text, crisp pixel edges'
+  };
+
+  const apiKey = "";
+  const models = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  const payload = {
+    contents: [{ role: 'user', parts: [{ text: prompts[hero.id] || prompts.elf }] }],
+    generationConfig: {
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: '1:1' }
+    }
+  };
+
+  for (const modelName of models) {
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) continue;
+      const result = await res.json();
+      const part = result?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+      if (part && part.inlineData && part.inlineData.data) {
+        const srcUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+        const stickerUrl = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(chromaKeyAndStickerizeImage(img));
+          img.onerror = () => resolve(null);
+          img.src = srcUrl;
+        });
+        if (stickerUrl) return stickerUrl;
+      }
+    } catch (e) {
+      // Fallback to next model or local 48x48 pixel sprite
+    }
+  }
+  return null;
+}
+
+async function upgradeAllHeroSpritesWithNanoBanana() {
+  if (isNanoUpgrading) return;
+  isNanoUpgrading = true;
+  const btns = [document.getElementById('btnNanoUpgradeHeader'), document.getElementById('btnNanoUpgradeLobby')];
+  btns.forEach((b) => { if (b) b.disabled = true; });
+
+  let upgradedCount = 0;
+  for (let i = 0; i < HEROES.length; i++) {
+    const h = HEROES[i];
+    showNanoToast(`🍌 나노 바나나 스프라이트 생성 중... (${i + 1}/${HEROES.length}: ${h.name})`);
+    const nanoUrl = await generateNanoBananaHeroSprite(h);
+    if (nanoUrl) {
+      NANO_SPRITE_CACHE[`hero_${h.id}`] = nanoUrl;
+      upgradedCount += 1;
+    }
+  }
+
+  if (upgradedCount > 0) {
+    initLobby();
+    if (gameState) {
+      document.getElementById('playerFighterSprite').innerHTML = renderPortraitImg(gameState.player.hero.id, 112);
+      document.getElementById('enemyFighterSprite').innerHTML = renderPortraitImg(gameState.enemy.hero.id, 112);
+      renderBattleUI();
+    }
+    showNanoToast(`🍌 나노 바나나 아트 적용 완료! (${upgradedCount}종 영웅 업그레이드)`, 3200);
+  } else {
+    showNanoToast('✨ 고밀도 16비트 픽셀 스프라이트 모드로 실행 중입니다.', 2600);
+  }
+
+  btns.forEach((b) => { if (b) b.disabled = false; });
+  isNanoUpgrading = false;
+}
+
+function createStickerCanvas(drawFn) {
+  const raw = document.createElement('canvas');
+  raw.width = 48;
+  raw.height = 48;
+  const rctx = raw.getContext('2d');
+  rctx.imageSmoothingEnabled = false;
+  drawFn(rctx);
+
+  const imgData = rctx.getImageData(0, 0, 48, 48);
+  const src = imgData.data;
+  const hasPixel = (x, y) => {
+    if (x < 0 || y < 0 || x >= 48 || y >= 48) return false;
+    return src[(y * 48 + x) * 4 + 3] > 200;
+  };
+
+  const out = document.createElement('canvas');
+  out.width = 48;
+  out.height = 48;
+  const octx = out.getContext('2d');
+  octx.imageSmoothingEnabled = false;
+
+  octx.fillStyle = '#ffffff';
+  for (let y = 0; y < 48; y++) {
+    for (let x = 0; x < 48; x++) {
+      if (hasPixel(x, y)) continue;
+      let near2 = false;
+      for (let dy = -2; dy <= 2 && !near2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) <= 3 && hasPixel(x + dx, y + dy)) {
+            near2 = true;
+            break;
+          }
+        }
+      }
+      if (near2) octx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  octx.fillStyle = '#0b0914';
+  for (let y = 0; y < 48; y++) {
+    for (let x = 0; x < 48; x++) {
+      if (hasPixel(x, y)) continue;
+      let near1 = false;
+      for (let dy = -1; dy <= 1 && !near1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (hasPixel(x + dx, y + dy)) {
+            near1 = true;
+            break;
+          }
+        }
+      }
+      if (near1) octx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  octx.drawImage(raw, 0, 0);
+  return out.toDataURL('image/png');
+}
+
+function getHeroSpriteURL(heroId) {
+  if (NANO_SPRITE_CACHE[`hero_${heroId}`]) return NANO_SPRITE_CACHE[`hero_${heroId}`];
+  if (SPRITE_CACHE[`hero_${heroId}`]) return SPRITE_CACHE[`hero_${heroId}`];
+
+  const url = createStickerCanvas((ctx) => {
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, w, h);
+    };
+    const skin = '#fde68a';
+    const tanSkin = '#f5cfa0';
+
+    if (heroId === 'elf') {
+      px(12, 10, 24, 22, '#facc15');
+      px(11, 14, 3, 18, '#eab308');
+      px(34, 14, 3, 18, '#eab308');
+      px(13, 6, 22, 6, '#15803d');
+      px(15, 5, 18, 3, '#22c55e');
+      px(14, 25, 20, 13, '#166534');
+      px(18, 25, 12, 13, '#22c55e');
+      px(17, 31, 14, 2, '#fde047');
+      px(15, 11, 18, 13, skin);
+      px(11, 15, 4, 3, skin);
+      px(10, 14, 2, 2, skin);
+      px(33, 15, 4, 3, skin);
+      px(36, 14, 2, 2, skin);
+      px(15, 10, 18, 3, '#fef08a');
+      px(16, 13, 4, 2, '#facc15');
+      px(28, 13, 4, 2, '#facc15');
+      px(18, 16, 3, 4, '#064e3b');
+      px(27, 16, 3, 4, '#064e3b');
+      px(18, 16, 1, 2, '#6ee7b7');
+      px(27, 16, 1, 2, '#6ee7b7');
+      px(17, 20, 2, 1, '#fda4af');
+      px(29, 20, 2, 1, '#fda4af');
+      px(23, 21, 2, 1, '#e11d48');
+      px(17, 38, 5, 5, '#78350f');
+      px(26, 38, 5, 5, '#78350f');
+      px(36, 12, 2, 24, '#854d0e');
+      px(38, 15, 2, 18, '#a16207');
+      px(35, 13, 1, 22, '#a7f3d0');
+      px(31, 23, 11, 2, '#34d399');
+      px(40, 22, 3, 4, '#6ee7b7');
+    } else if (heroId === 'ninja') {
+      px(29, 5, 7, 6, '#581c87');
+      px(33, 8, 6, 11, '#3b0764');
+      px(35, 11, 4, 9, '#7e22ce');
+      px(14, 8, 20, 8, '#312e81');
+      px(13, 11, 3, 12, '#1e1b4b');
+      px(32, 11, 3, 12, '#1e1b4b');
+      px(16, 12, 16, 12, skin);
+      px(16, 18, 16, 6, '#be123c');
+      px(17, 19, 14, 4, '#9f1239');
+      px(18, 15, 3, 3, '#1e1b4b');
+      px(27, 15, 3, 3, '#1e1b4b');
+      px(19, 15, 2, 2, '#f472b6');
+      px(27, 15, 2, 2, '#f472b6');
+      px(15, 24, 18, 14, '#1e293b');
+      px(18, 25, 12, 12, '#312e81');
+      px(14, 24, 20, 3, '#e11d48');
+      px(9, 25, 6, 3, '#be123c');
+      px(7, 27, 5, 4, '#e11d48');
+      px(17, 38, 5, 5, '#0f172a');
+      px(26, 38, 5, 5, '#0f172a');
+      px(8, 20, 6, 2, '#e879f9');
+      px(12, 19, 2, 4, '#94a3b8');
+      px(34, 20, 6, 2, '#e879f9');
+      px(34, 19, 2, 4, '#94a3b8');
+    } else if (heroId === 'beast') {
+      // Male Beast King Balkan: wild golden mane, broad warlord shoulders, crimson cape, wolf pauldrons
+      px(28, 24, 11, 14, '#b91c1c');
+      px(31, 26, 8, 11, '#991b1b');
+      px(10, 7, 28, 15, '#d97706');
+      px(9, 10, 30, 11, '#f59e0b');
+      px(13, 5, 4, 4, '#fbbf24');
+      px(31, 5, 4, 4, '#fbbf24');
+      px(15, 11, 18, 13, tanSkin);
+      px(15, 10, 18, 3, '#b45309');
+      px(16, 13, 4, 2, '#78350f');
+      px(28, 13, 4, 2, '#78350f');
+      px(18, 15, 3, 4, '#451a03');
+      px(27, 15, 3, 4, '#451a03');
+      px(19, 15, 2, 2, '#fef08a');
+      px(27, 15, 2, 2, '#fef08a');
+      px(22, 20, 4, 2, '#92400e');
+      px(16, 22, 16, 2, '#d97706');
+      px(12, 24, 24, 14, '#78350f');
+      px(16, 25, 16, 12, '#92400e');
+      px(12, 24, 7, 6, '#e2e8f0');
+      px(29, 24, 7, 6, '#e2e8f0');
+      px(14, 34, 20, 3, '#fde047');
+      px(16, 38, 6, 5, '#451a03');
+      px(26, 38, 6, 5, '#451a03');
+      px(8, 25, 5, 6, '#fde047');
+      px(7, 24, 2, 7, '#ffffff');
+      px(35, 25, 5, 6, '#fde047');
+      px(39, 24, 2, 7, '#ffffff');
+    } else if (heroId === 'warrior') {
+      // Male Knight Gareth: heavy plate armor, knight helm & plume, broad shoulders, greatsword
+      px(28, 24, 11, 14, '#991b1b');
+      px(14, 5, 20, 4, '#dc2626');
+      px(17, 4, 14, 3, '#ef4444');
+      px(14, 8, 20, 15, '#cbd5e1');
+      px(16, 10, 16, 12, '#94a3b8');
+      px(17, 14, 14, 8, '#1e293b');
+      px(18, 16, 4, 3, '#38bdf8');
+      px(26, 16, 4, 3, '#38bdf8');
+      px(23, 15, 2, 6, '#e2e8f0');
+      px(11, 23, 26, 15, '#e2e8f0');
+      px(11, 23, 7, 7, '#f8fafc');
+      px(30, 23, 7, 7, '#f8fafc');
+      px(18, 25, 12, 12, '#1e3a8a');
+      px(22, 25, 4, 12, '#facc15');
+      px(15, 38, 6, 5, '#475569');
+      px(27, 38, 6, 5, '#475569');
+      px(7, 22, 8, 13, '#eab308');
+      px(9, 24, 4, 9, '#f8fafc');
+      px(36, 7, 3, 25, '#e2e8f0');
+      px(37, 6, 1, 24, '#ffffff');
+      px(33, 31, 9, 2, '#facc15');
+      px(37, 33, 2, 5, '#78350f');
+    } else {
+      px(10, 10, 28, 3, '#312e81');
+      px(14, 6, 20, 4, '#4338ca');
+      px(18, 3, 12, 3, '#312e81');
+      px(21, 5, 4, 4, '#fde047');
+      px(12, 12, 24, 21, '#c4b5fd');
+      px(11, 15, 3, 18, '#a78bfa');
+      px(34, 15, 3, 18, '#a78bfa');
+      px(16, 13, 16, 11, skin);
+      px(18, 16, 3, 4, '#4c1d95');
+      px(27, 16, 3, 4, '#4c1d95');
+      px(19, 16, 2, 2, '#e879f9');
+      px(27, 16, 2, 2, '#e879f9');
+      px(23, 21, 2, 1, '#f43f5e');
+      px(14, 24, 20, 14, '#3b0764');
+      px(18, 25, 12, 13, '#581c87');
+      px(22, 26, 4, 11, '#facc15');
+      px(17, 38, 5, 5, '#1e1b4b');
+      px(26, 38, 5, 5, '#1e1b4b');
+      px(37, 14, 2, 27, '#b45309');
+      px(35, 9, 6, 6, '#e879f9');
+      px(37, 10, 2, 4, '#fef08a');
+    }
+  });
+
+  SPRITE_CACHE[`hero_${heroId}`] = url;
+  return url;
+}
+
+function getCardIconSpriteURL(artKey) {
+  if (SPRITE_CACHE[`icon_${artKey}`]) return SPRITE_CACHE[`icon_${artKey}`];
+
+  const url = createStickerCanvas((ctx) => {
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    switch (artKey) {
+      case 'twin_arrows':
+        px(8, 15, 26, 3, '#34d399');
+        px(32, 13, 6, 7, '#a7f3d0');
+        px(12, 28, 26, 3, '#10b981');
+        px(36, 26, 6, 7, '#fde047');
+        break;
+      case 'sniper_arrow':
+        px(6, 22, 30, 4, '#fde047');
+        px(34, 18, 8, 12, '#34d399');
+        px(16, 15, 14, 2, '#6ee7b7');
+        px(16, 31, 14, 2, '#6ee7b7');
+        break;
+      case 'forest_shot':
+        px(14, 14, 20, 20, '#10b981');
+        px(18, 10, 12, 28, '#34d399');
+        px(10, 18, 28, 12, '#6ee7b7');
+        px(21, 21, 6, 6, '#fef08a');
+        break;
+      case 'wind_counter':
+        px(12, 12, 24, 4, '#6ee7b7');
+        px(10, 20, 28, 4, '#34d399');
+        px(14, 28, 20, 4, '#a7f3d0');
+        break;
+      case 'elf_spirit':
+        px(16, 13, 16, 18, '#34d399');
+        px(18, 10, 12, 4, '#6ee7b7');
+        px(14, 8, 3, 5, '#854d0e');
+        px(31, 8, 3, 5, '#854d0e');
+        px(19, 19, 3, 4, '#064e3b');
+        px(26, 19, 3, 4, '#064e3b');
+        px(21, 31, 6, 5, '#10b981');
+        break;
+      case 'toxic_dagger':
+        px(10, 32, 6, 6, '#475569');
+        px(15, 27, 6, 6, '#94a3b8');
+        px(20, 22, 6, 6, '#e2e8f0');
+        px(25, 17, 6, 6, '#e879f9');
+        px(30, 12, 7, 7, '#a855f7');
+        break;
+      case 'shadow_slash':
+        px(9, 12, 30, 4, '#c084fc');
+        px(13, 21, 24, 5, '#e879f9');
+        px(9, 31, 30, 4, '#f43f5e');
+        break;
+      case 'smoke_counter':
+        px(14, 14, 20, 20, '#6b21a8');
+        px(11, 18, 26, 12, '#a855f7');
+        px(19, 19, 10, 10, '#f0abfc');
+        break;
+      case 'poison_darts':
+        px(10, 14, 22, 3, '#d946ef');
+        px(30, 13, 5, 5, '#22c55e');
+        px(14, 23, 22, 3, '#c084fc');
+        px(34, 22, 5, 5, '#22c55e');
+        px(10, 32, 22, 3, '#a855f7');
+        px(30, 31, 5, 5, '#22c55e');
+        break;
+      case 'shadow_clone':
+        px(16, 10, 16, 12, '#312e81');
+        px(15, 22, 18, 15, '#1e1b4b');
+        px(18, 15, 3, 3, '#e879f9');
+        px(27, 15, 3, 3, '#e879f9');
+        px(15, 22, 18, 3, '#e11d48');
+        break;
+      case 'beast_claws':
+        px(11, 11, 4, 25, '#fbbf24');
+        px(19, 9, 4, 28, '#f59e0b');
+        px(27, 11, 4, 25, '#fbbf24');
+        px(34, 14, 4, 21, '#fde047');
+        break;
+      case 'pack_roar':
+      case 'beast_roar':
+        px(12, 14, 24, 20, '#d97706');
+        px(16, 18, 16, 12, '#fef08a');
+        px(19, 21, 10, 6, '#dc2626');
+        break;
+      case 'wild_counter':
+        px(10, 16, 12, 16, '#f59e0b');
+        px(26, 16, 12, 16, '#fbbf24');
+        px(18, 12, 12, 24, '#fef08a');
+        break;
+      case 'white_tiger':
+        px(13, 13, 22, 18, '#f8fafc');
+        px(14, 9, 4, 4, '#e2e8f0');
+        px(30, 9, 4, 4, '#e2e8f0');
+        px(16, 15, 3, 2, '#1e293b');
+        px(29, 15, 3, 2, '#1e293b');
+        px(18, 20, 3, 3, '#38bdf8');
+        px(27, 20, 3, 3, '#38bdf8');
+        px(21, 25, 6, 3, '#fda4af');
+        break;
+      case 'storm_hawk':
+        px(8, 16, 32, 6, '#f59e0b');
+        px(12, 12, 24, 5, '#fbbf24');
+        px(18, 17, 12, 15, '#92400e');
+        px(21, 21, 6, 4, '#fef08a');
+        break;
+      case 'war_elephant':
+        px(11, 13, 26, 20, '#94a3b8');
+        px(8, 15, 5, 12, '#64748b');
+        px(35, 15, 5, 12, '#64748b');
+        px(21, 23, 6, 14, '#cbd5e1');
+        px(15, 29, 4, 6, '#f8fafc');
+        px(29, 29, 4, 6, '#f8fafc');
+        px(16, 18, 3, 3, '#0f172a');
+        px(29, 18, 3, 3, '#0f172a');
+        break;
+      case 'greatsword':
+        px(21, 7, 6, 26, '#e2e8f0');
+        px(23, 6, 2, 26, '#ffffff');
+        px(15, 32, 18, 3, '#eab308');
+        px(22, 35, 4, 7, '#78350f');
+        break;
+      case 'shatter_strike':
+        px(12, 14, 24, 18, '#f43f5e');
+        px(20, 8, 8, 30, '#fef08a');
+        px(10, 22, 28, 4, '#60a5fa');
+        break;
+      case 'shield_counter':
+        px(14, 10, 20, 24, '#facc15');
+        px(17, 13, 14, 18, '#f8fafc');
+        px(22, 14, 4, 16, '#3b82f6');
+        break;
+      case 'guardian_counter':
+        px(13, 12, 22, 22, '#60a5fa');
+        px(17, 16, 14, 14, '#fef08a');
+        break;
+      case 'war_banner':
+        px(13, 8, 3, 32, '#eab308');
+        px(16, 10, 20, 16, '#dc2626');
+        px(18, 12, 16, 12, '#ef4444');
+        px(22, 14, 8, 8, '#fef08a');
+        break;
+      case 'arcane_wave':
+        px(10, 20, 28, 8, '#a855f7');
+        px(14, 15, 20, 18, '#c084fc');
+        px(19, 19, 10, 10, '#38bdf8');
+        break;
+      case 'meteor_storm':
+        px(14, 12, 16, 16, '#f97316');
+        px(18, 16, 18, 18, '#ef4444');
+        px(22, 20, 12, 12, '#fde047');
+        px(10, 10, 6, 6, '#a855f7');
+        break;
+      case 'magic_counter':
+        px(13, 11, 22, 26, '#6366f1');
+        px(17, 15, 14, 18, '#e879f9');
+        break;
+      case 'arcane_focus':
+        px(18, 10, 12, 28, '#c084fc');
+        px(12, 16, 24, 16, '#38bdf8');
+        px(20, 20, 8, 8, '#fef08a');
+        break;
+      case 'mana_golem':
+      default:
+        px(13, 12, 22, 24, '#4f46e5');
+        px(16, 9, 16, 6, '#6366f1');
+        px(18, 14, 4, 3, '#38bdf8');
+        px(26, 14, 4, 3, '#38bdf8');
+        px(20, 21, 8, 8, '#e879f9');
+        px(10, 16, 3, 14, '#818cf8');
+        px(35, 16, 3, 14, '#818cf8');
+        break;
+    }
+  });
+
+  SPRITE_CACHE[`icon_${artKey}`] = url;
+  return url;
+}
+
+function renderPortraitImg(heroId, size = 96) {
+  return `<img class="pixel-sprite" src="${getHeroSpriteURL(heroId)}" alt="${heroId}" width="${size}" height="${size}" />`;
+}
+
+function renderBluffBackHTML(ownerLabel, isReady = false) {
+  return `
+    <div class="bluff-back-card ${isReady ? 'is-ready' : ''}">
+      <div class="bluff-corner-gem"><span>✦</span><span>${ownerLabel}</span><span>✦</span></div>
+      <div class="bluff-back-emblem">♛</div>
+      <div class="bluff-back-title">BLUFF CARD</div>
+      <div class="bluff-back-status">${isReady ? 'READY!' : '선택 대기 중'}</div>
+    </div>
+  `;
+}
+
+function renderCardHTML(card, options = {}) {
+  const { faceDown = false, heroId = 'elf', ownerLabel = 'BLUFF', isReady = false } = options;
+  if (faceDown) {
+    return renderBluffBackHTML(ownerLabel, isReady);
+  }
+
+  const meta = TYPE_META[card.type] || TYPE_META.attack;
+  const iconKey = card.artKey || (card.summonInfo && card.summonInfo.sprite) || 'greatsword';
+  return `
+    <div class="tcg-card ${meta.frame}">
+      <div class="card-top-bar">
+        <span class="card-type-badge ${meta.badge}">${meta.label}</span>
+        <span class="card-stat-badge">${card.tag}</span>
+      </div>
+      <div class="card-art-box">
+        <img class="pixel-sprite" src="${getHeroSpriteURL(heroId)}" alt="hero" width="44" height="44" />
+        <img class="pixel-sprite" src="${getCardIconSpriteURL(iconKey)}" alt="${card.name}" width="42" height="42" />
+      </div>
+      <div class="card-title-banner">
+        <div class="card-title">${card.name}</div>
+      </div>
+      <div class="card-desc">${card.desc}</div>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   3. EXACT-COORDINATE CANVAS VFX ENGINE & FIGHTER COMBAT MOTIONS
+   ============================================================================ */
+let activeVFXObjects = [];
+let vfxLoopId = null;
+
+function triggerArenaShake(intensity = 1) {
+  const stage = document.getElementById('arenaStage');
+  if (!stage) return;
+  stage.classList.remove('screen-shake');
+  void stage.offsetWidth;
+  stage.classList.add('screen-shake');
+  setTimeout(() => stage.classList.remove('screen-shake'), intensity > 1 ? 480 : 360);
+}
+
+function spawnAfterimageTrail(isPlayerActor, heroId) {
+  const wrap = document.getElementById(isPlayerActor ? 'playerFighterSprite' : 'enemyFighterSprite');
+  if (!wrap) return;
+  const hero = HEROES.find((h) => h.id === heroId);
+  const tint = hero ? hero.color : '#fde047';
+  const dir = isPlayerActor ? 1 : -1;
+  const offsets = [28, 76, 128];
+
+  offsets.forEach((step, idx) => {
+    setTimeout(() => {
+      const ghost = document.createElement('img');
+      ghost.src = getHeroSpriteURL(heroId);
+      ghost.className = 'pixel-sprite afterimage-ghost';
+      ghost.style.setProperty('--ghost-tint', tint);
+      ghost.style.setProperty('--ghost-x', `${dir * step}px`);
+      ghost.style.setProperty('--ghost-dir', `${dir}`);
+      ghost.style.setProperty('--ghost-drift', `${dir * 26}px`);
+      wrap.appendChild(ghost);
+      setTimeout(() => ghost.remove(), 450);
+    }, idx * 55);
+  });
+}
+
+function triggerFighterMotion(isPlayerActor, motionType, heroId = null) {
+  const wrap = document.getElementById(isPlayerActor ? 'playerFighterSprite' : 'enemyFighterSprite');
+  if (!wrap) return;
+
+  wrap.classList.remove(
+    'anim-lunge-right',
+    'anim-lunge-left',
+    'anim-hit-shake',
+    'anim-counter-deflect',
+    'anim-cast-glow'
+  );
+  void wrap.offsetWidth;
+
+  let cls = '';
+  if (motionType === 'lunge') {
+    cls = isPlayerActor ? 'anim-lunge-right' : 'anim-lunge-left';
+    if (heroId) spawnAfterimageTrail(isPlayerActor, heroId);
+  } else if (motionType === 'hit') {
+    cls = 'anim-hit-shake';
+  } else if (motionType === 'counter') {
+    cls = 'anim-counter-deflect';
+  } else if (motionType === 'cast') {
+    cls = 'anim-cast-glow';
+  }
+
+  if (cls) {
+    wrap.classList.add(cls);
+    setTimeout(() => wrap.classList.remove(cls), 580);
+  }
+}
+
+function getElementCenterInStage(elId) {
+  const stage = document.getElementById('arenaStage');
+  const el = document.getElementById(elId);
+  if (!stage || !el) return null;
+  const sRect = stage.getBoundingClientRect();
+  const eRect = el.getBoundingClientRect();
+  // 모바일 화면 맞춤(.app-shell scale) 보정: 화면 좌표를 레이아웃 좌표로 되돌림
+  const scX = stage.offsetWidth ? sRect.width / stage.offsetWidth : 1;
+  const scY = stage.offsetHeight ? sRect.height / stage.offsetHeight : 1;
+  return {
+    x: (eRect.left - sRect.left + eRect.width * 0.5) / (scX || 1),
+    y: (eRect.top - sRect.top + eRect.height * 0.45) / (scY || 1)
+  };
+}
+
+function spawnSpecialCardFx(artKey, fromPt, toPt, dirX) {
+  const P = (o) => activeVFXObjects.push(o);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  if (artKey === 'forest_shot') {
+    // 자연의 평온: 초록 치유 기운이 위로 피어오름
+    P({ kind: 'ring', x: fromPt.x, y: fromPt.y + 10, radius: 12, maxRadius: 72, color: '#34d399', lw: 3, life: 34 });
+    for (let i = 0; i < 26; i++) {
+      P({ kind: 'spark', x: fromPt.x + rnd(-36, 36), y: fromPt.y + rnd(0, 34), vx: rnd(-0.5, 0.5), vy: -rnd(1.0, 3.0),
+          size: 6, color: ['#86efac', '#bbf7d0', '#34d399'][i % 3], life: 36 });
+    }
+  } else if (artKey === 'poison_darts') {
+    // 맹독 개화: 대상 위치에서 독 꽃이 터짐
+    P({ kind: 'ring', x: toPt.x, y: toPt.y, radius: 10, maxRadius: 92, color: '#d946ef', lw: 5, life: 32 });
+    P({ kind: 'ring', x: toPt.x, y: toPt.y, radius: 6, maxRadius: 56, color: '#a21caf', lw: 4, life: 28 });
+    for (let i = 0; i < 30; i++) {
+      const ang = Math.random() * Math.PI * 2, sp = rnd(1.2, 4.2);
+      P({ kind: 'spark', x: toPt.x, y: toPt.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1.4,
+          size: 6, color: ['#e879f9', '#a21caf', '#86efac'][i % 3], life: 32 });
+    }
+  } else if (artKey === 'beast_roar') {
+    // 맹수의 포효: 적 쪽으로 퍼지는 충격파
+    triggerArenaShake(2);
+    [0, 26, 52].forEach((off, i) => {
+      P({ kind: 'ring', x: fromPt.x + dirX * off, y: fromPt.y, radius: 10, maxRadius: 80 + i * 40, color: i === 1 ? '#fde68a' : '#fbbf24', lw: 6 - i, life: 30 + i * 3 });
+    });
+    for (let i = 0; i < 22; i++) {
+      P({ kind: 'spark', x: fromPt.x + dirX * 20, y: fromPt.y + rnd(-26, 26), vx: dirX * rnd(3, 8), vy: rnd(-0.8, 0.8),
+          size: 6, color: i % 2 ? '#fbbf24' : '#fff7ed', life: 26 });
+    }
+  } else if (artKey === 'guardian_counter') {
+    // 투지 고취: 푸른 방어막
+    P({ kind: 'parry_shield', x: fromPt.x, y: fromPt.y, radius: 18, maxRadius: 80, color: '#60a5fa', accent: '#e0f2fe', life: 36 });
+    P({ kind: 'ring', x: fromPt.x, y: fromPt.y, radius: 10, maxRadius: 96, color: '#bfdbfe', lw: 3, life: 30 });
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      P({ kind: 'spark', x: fromPt.x + Math.cos(ang) * 70, y: fromPt.y + Math.sin(ang) * 70, vx: -Math.cos(ang) * 1.6, vy: -Math.sin(ang) * 1.6,
+          size: 5, color: '#e0f2fe', life: 30 });
+    }
+  } else if (artKey === 'arcane_focus') {
+    // 마나 증폭: 마력이 중심으로 빨려 들어감
+    for (let i = 0; i < 30; i++) {
+      const ang = rnd(0, Math.PI * 2), r = rnd(80, 110);
+      P({ kind: 'spark', x: fromPt.x + Math.cos(ang) * r, y: fromPt.y + Math.sin(ang) * r, vx: -Math.cos(ang) * (r / 28), vy: -Math.sin(ang) * (r / 28),
+          size: 6, color: ['#c084fc', '#e9d5ff', '#818cf8'][i % 3], life: 28 });
+    }
+    P({ kind: 'ring', x: fromPt.x, y: fromPt.y, radius: 90, maxRadius: 20, color: '#c084fc', lw: 3, life: 26 });
+  }
+}
+
+function spawnBespokeHeroVFX(heroId, isPlayerActor, cardType, cardArtKey = '', extra = {}) {
+  // 소환 카드는 발사체 없이 소환 이펙트(마법진+스파크)만 재생
+  const isSummon = cardType === 'summon';
+  if (isSummon) cardType = 'special';
+  const canvas = document.getElementById('vfx-canvas');
+  const stage = document.getElementById('arenaStage');
+  if (!canvas || !stage) return;
+  canvas.width = stage.clientWidth;
+  canvas.height = stage.clientHeight;
+
+  const fromPt = getElementCenterInStage(isPlayerActor ? 'playerPedestalCol' : 'enemyPedestalCol') || {
+    x: isPlayerActor ? canvas.width * 0.12 : canvas.width * 0.88,
+    y: canvas.height * 0.48
+  };
+  const toPt = getElementCenterInStage(isPlayerActor ? 'enemyPedestalCol' : 'playerPedestalCol') || {
+    x: isPlayerActor ? canvas.width * 0.88 : canvas.width * 0.12,
+    y: canvas.height * 0.48
+  };
+
+  const dx = toPt.x - fromPt.x;
+  const dy = toPt.y - fromPt.y;
+  const dist = Math.max(1, Math.hypot(dx, dy));
+  const dirX = dx / dist;
+  const dirY = dy / dist;
+
+  if (cardType === 'special') {
+    activeVFXObjects.push({
+      kind: 'magic_circle',
+      x: fromPt.x,
+      y: fromPt.y + 18,
+      radius: 18,
+      maxRadius: 78,
+      angle: 0,
+      color: heroId === 'elf' ? '#34d399' : heroId === 'ninja' ? '#e879f9' : heroId === 'beast' ? '#fbbf24' : heroId === 'warrior' ? '#60a5fa' : '#c084fc',
+      life: 36
+    });
+    for (let p = 0; p < 24; p++) {
+      const ang = (p / 24) * Math.PI * 2;
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: fromPt.x + Math.cos(ang) * 26,
+        y: fromPt.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * 1.4,
+        vy: -2.4 - Math.random() * 2.2,
+        size: 6,
+        color: p % 2 === 0 ? '#fef08a' : '#38bdf8',
+        life: 34
+      });
+    }
+  } else if (cardType === 'counter') {
+    triggerArenaShake(1);
+    activeVFXObjects.push({
+      kind: 'parry_shield',
+      x: fromPt.x + dirX * 42,
+      y: fromPt.y,
+      radius: 20,
+      maxRadius: 84,
+      color: '#facc15',
+      accent: '#e879f9',
+      life: 32
+    });
+    activeVFXObjects.push({
+      kind: 'slash',
+      x: toPt.x,
+      y: toPt.y,
+      color: '#fde047',
+      accent: '#f43f5e',
+      life: 30
+    });
+  } else if (cardType === 'attack') {
+    triggerArenaShake(cardArtKey === 'meteor_storm' || cardArtKey === 'sniper_arrow' || cardArtKey === 'shatter_strike' ? 2 : 1);
+  }
+
+  if (isSummon) {
+    // 발사체 없음
+  } else if (cardType === 'special') {
+    spawnSpecialCardFx(cardArtKey, fromPt, toPt, dirX);
+  } else if (heroId === 'mage' && cardArtKey === 'meteor_storm') {
+    // 비전 스택(0~3)에 따라 개수·크기·색·충격이 달라지는 메테오
+    const tier = Math.max(0, Math.min(3, (extra && extra.charges) || 0));
+    const cfg = [
+      { n: 3, sz: 1.0, color: '#fb923c', core: '#fef08a', trail: 'rgba(251,146,60,0.45)', ring: 100, spark: 22 },
+      { n: 4, sz: 1.35, color: '#f97316', core: '#fde047', trail: 'rgba(249,115,22,0.5)', ring: 125, spark: 32 },
+      { n: 6, sz: 1.75, color: '#ef4444', core: '#fef08a', trail: 'rgba(239,68,68,0.5)', ring: 155, spark: 44 },
+      { n: 8, sz: 2.3, color: '#a855f7', core: '#ffffff', trail: 'rgba(192,132,252,0.6)', ring: 195, spark: 60 }
+    ][tier];
+    for (let m = 0; m < cfg.n; m++) {
+      activeVFXObjects.push({
+        kind: 'meteor',
+        x: toPt.x - dirX * 115 + (m - (cfg.n - 1) / 2) * 28,
+        y: toPt.y - 155 - m * 18,
+        vx: dirX * 5.8,
+        vy: 10.2,
+        sz: cfg.sz,
+        color: cfg.color,
+        core: cfg.core,
+        trail: cfg.trail,
+        life: 34
+      });
+    }
+    activeVFXObjects.push({ kind: 'ring', x: toPt.x, y: toPt.y, radius: 16, maxRadius: cfg.ring, color: '#c084fc', lw: 4.5 + tier, life: 32 });
+    if (tier >= 2) activeVFXObjects.push({ kind: 'ring', x: toPt.x, y: toPt.y, radius: 10, maxRadius: cfg.ring * 0.65, color: '#fde047', lw: 4, life: 30 });
+    if (tier >= 3) activeVFXObjects.push({ kind: 'ring', x: toPt.x, y: toPt.y, radius: 6, maxRadius: cfg.ring * 1.25, color: '#ffffff', lw: 3, life: 36 });
+    for (let p = 0; p < cfg.spark; p++) {
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + (Math.random() - 0.5) * (56 + tier * 20),
+        y: toPt.y + (Math.random() - 0.5) * (56 + tier * 20),
+        vx: (Math.random() - 0.5) * (6.5 + tier * 1.5),
+        vy: (Math.random() - 0.5) * (6.5 + tier * 1.5),
+        size: 7 + tier * 2,
+        color: p % 2 === 0 ? cfg.core : cfg.color,
+        life: 30
+      });
+    }
+  } else if (heroId === 'elf') {
+    if (cardArtKey === 'sniper_arrow') {
+      activeVFXObjects.push({
+        kind: 'beam',
+        x1: fromPt.x,
+        y1: fromPt.y,
+        x2: toPt.x,
+        y2: toPt.y,
+        width: 22,
+        color: '#34d399',
+        core: '#fef9c3',
+        life: 28
+      });
+    } else {
+      const count = cardArtKey === 'twin_arrows' ? 4 : 2;
+      for (let i = 0; i < count; i++) {
+        const offsetY = (i - (count - 1) / 2) * 16;
+        activeVFXObjects.push({
+          kind: 'arrow',
+          x: fromPt.x,
+          y: fromPt.y + offsetY,
+          vx: dirX * (20 + i * 1.8),
+          vy: dirY * (20 + i * 1.8) + (i % 2 === 0 ? -0.6 : 0.6),
+          angle: Math.atan2(dy, dx),
+          color: i % 2 === 0 ? '#34d399' : '#fde047',
+          trail: '#a7f3d0',
+          life: 38
+        });
+      }
+    }
+    for (let p = 0; p < 30; p++) {
+      const ang = (p / 30) * Math.PI * 2;
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + Math.cos(ang) * 14,
+        y: toPt.y + Math.sin(ang) * 14,
+        vx: Math.cos(ang) * (3.2 + Math.random() * 3.5),
+        vy: Math.sin(ang) * (3.2 + Math.random() * 3.5),
+        size: 6,
+        color: p % 2 === 0 ? '#34d399' : '#fef08a',
+        life: 32
+      });
+    }
+  } else if (heroId === 'ninja') {
+    for (let s = 0; s < 5; s++) {
+      activeVFXObjects.push({
+        kind: 'shuriken',
+        x: fromPt.x,
+        y: fromPt.y + (s - 2) * 16,
+        vx: dirX * (18 + s * 1.4),
+        vy: dirY * 18 + (s - 2) * 1.3,
+        angle: s * 0.8,
+        color: s % 2 === 0 ? '#e879f9' : '#38bdf8',
+        life: 38
+      });
+    }
+    activeVFXObjects.push({
+      kind: 'slash',
+      x: toPt.x,
+      y: toPt.y,
+      color: '#c084fc',
+      accent: '#f43f5e',
+      life: 32
+    });
+    activeVFXObjects.push({
+      kind: 'ring',
+      x: toPt.x,
+      y: toPt.y,
+      radius: 12,
+      maxRadius: 96,
+      color: '#e879f9',
+      life: 28
+    });
+    for (let p = 0; p < 28; p++) {
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + (Math.random() - 0.5) * 60,
+        y: toPt.y + (Math.random() - 0.5) * 60,
+        vx: (Math.random() - 0.5) * 5.2,
+        vy: -2.0 - Math.random() * 3.2,
+        size: 7,
+        color: p % 2 === 0 ? '#a855f7' : '#22c55e',
+        life: 34
+      });
+    }
+  } else if (heroId === 'beast') {
+    activeVFXObjects.push({
+      kind: 'claws',
+      x: toPt.x,
+      y: toPt.y,
+      color: '#fbbf24',
+      accent: '#f97316',
+      life: 34
+    });
+    activeVFXObjects.push({
+      kind: 'ring',
+      x: toPt.x,
+      y: toPt.y,
+      radius: 16,
+      maxRadius: 126,
+      color: '#fde047',
+      life: 30
+    });
+    for (let p = 0; p < 30; p++) {
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + (Math.random() - 0.5) * 56,
+        y: toPt.y + (Math.random() - 0.5) * 56,
+        vx: dirX * (2.5 + Math.random() * 5.5),
+        vy: (Math.random() - 0.5) * 5.5,
+        size: 7,
+        color: p % 2 === 0 ? '#fbbf24' : '#fef08a',
+        life: 32
+      });
+    }
+  } else if (heroId === 'warrior') {
+    activeVFXObjects.push({
+      kind: 'cleave',
+      x: toPt.x,
+      y: toPt.y,
+      dirX,
+      color: '#60a5fa',
+      accent: '#fde047',
+      life: 34
+    });
+    activeVFXObjects.push({
+      kind: 'beam',
+      x1: fromPt.x,
+      y1: fromPt.y + 8,
+      x2: toPt.x,
+      y2: toPt.y + 8,
+      width: 14,
+      color: '#f59e0b',
+      core: '#fef08a',
+      life: 22
+    });
+    activeVFXObjects.push({
+      kind: 'ring',
+      x: toPt.x,
+      y: toPt.y,
+      radius: 14,
+      maxRadius: 120,
+      color: '#facc15',
+      life: 28
+    });
+    for (let p = 0; p < 28; p++) {
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + (Math.random() - 0.5) * 54,
+        y: toPt.y + (Math.random() - 0.5) * 54,
+        vx: (Math.random() - 0.5) * 7.2,
+        vy: (Math.random() - 0.5) * 7.2,
+        size: 7,
+        color: p % 2 === 0 ? '#facc15' : '#e2e8f0',
+        life: 30
+      });
+    }
+  } else {
+    const meteorCount = cardArtKey === 'meteor_storm' ? 5 : 3;
+    for (let m = 0; m < meteorCount; m++) {
+      activeVFXObjects.push({
+        kind: 'meteor',
+        x: toPt.x - dirX * 115 + (m - (meteorCount - 1) / 2) * 32,
+        y: toPt.y - 155 - m * 20,
+        vx: dirX * 5.8,
+        vy: 10.2,
+        color: '#f97316',
+        core: '#fef08a',
+        life: 34
+      });
+    }
+    activeVFXObjects.push({
+      kind: 'ring',
+      x: toPt.x,
+      y: toPt.y,
+      radius: 16,
+      maxRadius: 142,
+      color: '#c084fc',
+      life: 32
+    });
+    for (let p = 0; p < 28; p++) {
+      activeVFXObjects.push({
+        kind: 'spark',
+        x: toPt.x + (Math.random() - 0.5) * 56,
+        y: toPt.y + (Math.random() - 0.5) * 56,
+        vx: (Math.random() - 0.5) * 6.5,
+        vy: (Math.random() - 0.5) * 6.5,
+        size: 7,
+        color: p % 2 === 0 ? '#e879f9' : '#f97316',
+        life: 32
+      });
+    }
+  }
+
+  if (!vfxLoopId) {
+    runVFXRenderLoop();
+  }
+}
+
+function runVFXRenderLoop() {
+  const canvas = document.getElementById('vfx-canvas');
+  if (!canvas) {
+    vfxLoopId = null;
+    return;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  activeVFXObjects = activeVFXObjects.filter((obj) => obj.life > 0);
+  for (const obj of activeVFXObjects) {
+    obj.life -= 1;
+    ctx.globalAlpha = Math.max(0, Math.min(1, obj.life / 16));
+
+    if (obj.kind === 'beam') {
+      const w = obj.width * (obj.life / 28);
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = w;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(obj.x1, obj.y1);
+      ctx.lineTo(obj.x2, obj.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = obj.core;
+      ctx.lineWidth = Math.max(3, w * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(obj.x1, obj.y1);
+      ctx.lineTo(obj.x2, obj.y2);
+      ctx.stroke();
+    } else if (obj.kind === 'magic_circle') {
+      obj.radius += (obj.maxRadius - obj.radius) * 0.22;
+      obj.angle += 0.14;
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(obj.angle);
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, obj.radius, obj.radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeRect(-obj.radius * 0.55, -obj.radius * 0.25, obj.radius * 1.1, obj.radius * 0.5);
+      ctx.restore();
+    } else if (obj.kind === 'parry_shield') {
+      obj.radius += (obj.maxRadius - obj.radius) * 0.26;
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const px = Math.cos(a) * obj.radius * 0.65;
+        const py = Math.sin(a) * obj.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.strokeStyle = obj.accent;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    } else if (obj.kind === 'arrow') {
+      obj.x += obj.vx;
+      obj.y += obj.vy;
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(obj.angle);
+      ctx.fillStyle = obj.trail;
+      ctx.fillRect(-42, -2.5, 42, 5);
+      ctx.fillStyle = obj.color;
+      ctx.fillRect(-10, -5, 20, 10);
+      ctx.restore();
+    } else if (obj.kind === 'shuriken') {
+      obj.x += obj.vx;
+      obj.y += obj.vy;
+      obj.angle += 0.58;
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(obj.angle);
+      ctx.fillStyle = obj.color;
+      ctx.fillRect(-14, -3.5, 28, 7);
+      ctx.fillRect(-3.5, -14, 7, 28);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.restore();
+    } else if (obj.kind === 'slash') {
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(obj.x - 46, obj.y - 42);
+      ctx.lineTo(obj.x + 46, obj.y + 42);
+      ctx.stroke();
+      ctx.strokeStyle = obj.accent;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(obj.x + 44, obj.y - 40);
+      ctx.lineTo(obj.x - 44, obj.y + 40);
+      ctx.stroke();
+    } else if (obj.kind === 'claws') {
+      for (let c = -1; c <= 1; c++) {
+        ctx.strokeStyle = c === 0 ? obj.accent : obj.color;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(obj.x - 44, obj.y - 34 + c * 16);
+        ctx.lineTo(obj.x + 44, obj.y + 30 + c * 16);
+        ctx.stroke();
+      }
+    } else if (obj.kind === 'cleave') {
+      ctx.strokeStyle = obj.accent;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, 56, obj.dirX > 0 ? -1.15 : 1.95, obj.dirX > 0 ? 1.15 : 4.25);
+      ctx.stroke();
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, 42, obj.dirX > 0 ? -0.95 : 2.15, obj.dirX > 0 ? 0.95 : 4.05);
+      ctx.stroke();
+    } else if (obj.kind === 'meteor') {
+      obj.x += obj.vx;
+      obj.y += obj.vy;
+      const mk = obj.sz || 1;
+      ctx.fillStyle = obj.trail || 'rgba(168, 85, 247, 0.55)';
+      ctx.beginPath();
+      ctx.arc(obj.x - obj.vx * 2.2 * mk, obj.y - obj.vy * 2.2 * mk, 17 * mk, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = obj.color;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, 15 * mk, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = obj.core;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, 8 * mk, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (obj.kind === 'ring') {
+      obj.radius += (obj.maxRadius - obj.radius) * 0.24;
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = obj.lw || 4.5;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (obj.kind === 'spark') {
+      obj.x += obj.vx;
+      obj.y += obj.vy;
+      ctx.fillStyle = obj.color;
+      ctx.fillRect(Math.round(obj.x), Math.round(obj.y), obj.size, obj.size);
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  if (activeVFXObjects.length > 0) {
+    vfxLoopId = requestAnimationFrame(runVFXRenderLoop);
+  } else {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    vfxLoopId = null;
+  }
+}
+
+/* ============================================================================
+   4. CORE DECK, COMBAT & 3-TYPE RPS ENGINE (공격 > 특수 > 반격 > 공격)
+   ============================================================================ */
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function createCombatant(hero) {
+  const deck = shuffleArray(
+    hero.cards.map((c, idx) => ({
+      ...c,
+      uid: `${hero.id}_${idx}_${Math.random().toString(36).slice(2, 7)}`
+    }))
+  );
+  const c = {
+    hero,
+    hp: hero.maxHp,
+    maxHp: hero.maxHp,
+    poison: 0,
+    arcaneCharge: 0,
+    nextAtkBuff: 0,
+    guard: 0,
+    calmCleansePending: false,
+    ninjaSwapCharges: 0,
+    tookDamageThisTurn: false,
+    noDamageHealPending: 0,
+    deck,
+    hand: [],
+    discard: [],
+    petSlots: [null, null],
+    selectedCardUid: null,
+    beastChoice: null
+  };
+  drawRandomCardsToHand(c, 2);
+  return c;
+}
+
+function drawRandomCardsToHand(combatant, targetHandSize = 2) {
+  while (combatant.hand.length < targetHandSize) {
+    if (combatant.deck.length === 0) {
+      if (combatant.discard.length === 0) break;
+      combatant.deck = shuffleArray(combatant.discard);
+      combatant.discard = [];
+    }
+    const idx = Math.floor(Math.random() * combatant.deck.length);
+    const [drawn] = combatant.deck.splice(idx, 1);
+    combatant.hand.push(drawn);
+  }
+}
+
+function getActiveAuraAtkBonus(actor) {
+  let bonus = 0;
+  actor.petSlots.forEach((pet) => {
+    if (pet && pet.auraAtkBonus && !pet.stun) bonus += pet.auraAtkBonus;
+  });
+  return bonus;
+}
+
+function summonPetToSlot(actor, summonInfo) {
+  const petObj = { ...summonInfo };
+  const maxSlots = actor.hero.maxPets || 1;
+  if (maxSlots === 1) {
+    actor.petSlots[0] = petObj;
+    actor.petSlots[1] = null;
+    return;
+  }
+  const emptyIdx = actor.petSlots.findIndex((s) => s === null);
+  if (emptyIdx !== -1) {
+    actor.petSlots[emptyIdx] = petObj;
+  } else {
+    actor.petSlots[0] = petObj;
+  }
+}
+
+function applyGuard(def, dmg) {
+  if (def.guard > 0 && dmg > 0) {
+    const cut = Math.min(dmg, def.guard);
+    def.guard = 0;
+    return dmg - cut;
+  }
+  return dmg;
+}
+// 소환수 피격 우선순위: 현재 체력이 가장 높은 소환수부터 (동률이면 앞 슬롯)
+function pickTargetPetIdx(defender) {
+  let idx = -1;
+  defender.petSlots.forEach((p, i) => {
+    if (p && (idx === -1 || p.hp > defender.petSlots[idx].hp)) idx = i;
+  });
+  return idx;
+}
+
+function applyDamage(defender, rawDmg, options = {}) {
+  const { isAoE = false, onHitPopup = null, onTargetHitMotion = null } = options;
+  if (rawDmg <= 0) return false;
+
+  if (isAoE) {
+    defender.petSlots.forEach((pet, i) => {
+      if (pet) {
+        pet.hp -= rawDmg;
+        if (onHitPopup) onHitPopup(`🐾 ${pet.name} -${rawDmg}`, '#38bdf8');
+        if (pet.hp <= 0) defender.petSlots[i] = null;
+      }
+    });
+    const aoeHp = applyGuard(defender, rawDmg);
+    defender.hp = Math.max(0, defender.hp - aoeHp);
+    if (aoeHp > 0) defender.tookDamageThisTurn = true;
+    if (onTargetHitMotion) onTargetHitMotion();
+    if (onHitPopup) onHitPopup(`💥 광역 -${aoeHp}`, '#fb7185');
+    return true;
+  }
+
+  const petIdx = pickTargetPetIdx(defender);
+  if (petIdx !== -1) {
+    const pet = defender.petSlots[petIdx];
+    pet.hp -= rawDmg;
+    if (onTargetHitMotion) onTargetHitMotion();
+    if (onHitPopup) onHitPopup(`🐾 ${pet.name} -${rawDmg}`, '#fbbf24');
+    if (pet.hp <= 0) defender.petSlots[petIdx] = null;
+    return true;
+  }
+
+  const hpDmg = applyGuard(defender, rawDmg);
+  defender.hp = Math.max(0, defender.hp - hpDmg);
+  if (hpDmg > 0) defender.tookDamageThisTurn = true;
+  if (onTargetHitMotion) onTargetHitMotion();
+  if (onHitPopup) onHitPopup(hpDmg > 0 ? `💥 -${hpDmg} HP` : '🛡️ 완전 방어', '#f43f5e');
+  return true;
+}
+
+function executeAttackPayload(actor, target, card, hooks = {}, isCloneMirror = false) {
+  const {
+    onActorPopup = null,
+    onTargetPopup = null,
+    onVFX = null,
+    onActorMotion = null,
+    onTargetMotion = null,
+    log = null
+  } = hooks;
+  const pushLog = (msg) => { if (log) log(msg); };
+  const prefix = isCloneMirror ? '👥 [그림자 분신] ' : '';
+
+  if (!isCloneMirror) {
+    if (onActorMotion) onActorMotion('lunge');
+    if (onVFX) onVFX('attack', card.artKey, { charges: actor.hero.id === 'mage' ? actor.arcaneCharge : 0 });
+  } else {
+    if (onVFX) onVFX('attack', 'shadow_slash');
+  }
+
+  let hitLanded = false;
+  const oneTimeBuff = isCloneMirror ? 0 : (actor.nextAtkBuff || 0);
+  if (!isCloneMirror && oneTimeBuff > 0) actor.nextAtkBuff = 0;
+  const auraBuff = getActiveAuraAtkBonus(actor);
+  const totalFlatBuff = oneTimeBuff + auraBuff;
+
+  if (card.hits && card.hits > 1) {
+    const shotDmg = card.perHit + totalFlatBuff;
+    for (let h = 0; h < card.hits; h++) {
+      const didHit = applyDamage(target, shotDmg, {
+        onHitPopup: onTargetPopup,
+        onTargetHitMotion: () => { if (onTargetMotion) onTargetMotion('hit'); }
+      });
+      if (didHit) hitLanded = true;
+    }
+    pushLog(`${prefix}🏹 ${actor.hero.name}: [${card.name}] ${shotDmg}×${card.hits} 연쇄 사격!`);
+  } else if (card.meteorPerCharge) {
+    const charges = !isCloneMirror && actor.hero.id === 'mage' ? actor.arcaneCharge : 0;
+    // 메테오 사용 후에도 비전 유지
+    const total = card.value + charges * card.meteorPerCharge + totalFlatBuff;
+    let remaining = total;
+    let didHit = false;
+    let overflowed = false;
+    while (remaining > 0) {
+      const frontIdx = pickTargetPetIdx(target);
+      const front = frontIdx !== -1 ? target.petSlots[frontIdx] : null;
+      const dealt = front ? Math.min(remaining, front.hp) : remaining;
+      if (applyDamage(target, dealt, {
+        onHitPopup: onTargetPopup,
+        onTargetHitMotion: () => { if (onTargetMotion) onTargetMotion('hit'); }
+      })) didHit = true;
+      remaining -= dealt;
+      if (front && remaining > 0) overflowed = true;
+      if (!front) break;
+    }
+    hitLanded = didHit;
+    if (overflowed) pushLog(`${prefix}☄️ 소환수를 처치하고 남은 피해가 다음 대상에게 이어집니다!`);
+    pushLog(`${prefix}☄️ ${actor.hero.name}: [${card.name}] ${total} 폭발 피해! (비전 ${charges} 활용 · 유지)`);
+  } else {
+    let dmg = card.value + totalFlatBuff;
+    if (card.petBonus) {
+      dmg += actor.petSlots.filter((p) => p !== null).length * card.petBonus;
+    }
+    const didHit = applyDamage(target, dmg, {
+      onHitPopup: onTargetPopup,
+      onTargetHitMotion: () => { if (onTargetMotion) onTargetMotion('hit'); }
+    });
+    hitLanded = didHit;
+    pushLog(`${prefix}⚔️ ${actor.hero.name}: [${card.name}] ${dmg} 피해!`);
+  }
+
+  if (card.poisonAdd) {
+    target.poison = Math.min(5, target.poison + card.poisonAdd);
+    if (onTargetPopup) onTargetPopup(`☠️ 독 +${card.poisonAdd} (${target.poison}/5)`, '#e879f9');
+  }
+
+  if (!isCloneMirror && card.chargeGainOnHit && actor.hero.id === 'mage') {
+    actor.arcaneCharge = Math.min(3, actor.arcaneCharge + card.chargeGainOnHit);
+    if (onActorPopup) onActorPopup(`✨ 비전 +${card.chargeGainOnHit}`, '#c084fc');
+  }
+
+  if (!isCloneMirror && hitLanded && card.swapOnHit && actor.hero.id === 'ninja') {
+    actor.ninjaSwapCharges = Math.min(2, actor.ninjaSwapCharges + 1);
+    if (onActorPopup) onActorPopup('🔄 패 교체 +1!', '#f0abfc');
+  }
+
+  return hitLanded;
+}
+
+function resolveSingleCard(actor, target, card, oppCard, hooks = {}) {
+  const {
+    onActorPopup = null,
+    onTargetPopup = null,
+    onVFX = null,
+    onActorMotion = null,
+    onTargetMotion = null,
+    log = null
+  } = hooks;
+  const pushLog = (msg) => { if (log) log(msg); };
+
+  if (card.type === 'special') {
+    if (onActorMotion) onActorMotion('cast');
+    if (onVFX) onVFX((card.summonInfo || card.randomBeastSummon) ? 'summon' : 'special', card.artKey);
+
+    if (card.noDamageHeal) {
+      actor.noDamageHealPending += card.noDamageHeal;
+      if (card.calmCleanse) actor.calmCleansePending = true;
+      if (onActorPopup) onActorPopup('🌿 평온 태세', '#34d399');
+      pushLog(`🔮 ${actor.hero.name}: [${card.name}] 평온 태세 (무피해 시에만 턴 종료 회복 +${card.noDamageHeal} · 스택 해제)`);
+      return;
+    }
+    if (card.poisonBurst) {
+      const ps = target.poison;
+      const bd = ps + 2;
+      if (bd > 0) {
+        const dealt = bd; // 고정 피해: 데미지 감소(guard) 무시, 감소량도 소모하지 않음
+        target.hp = Math.max(0, target.hp - dealt);
+        if (dealt > 0) target.tookDamageThisTurn = true;
+        if (onTargetMotion) onTargetMotion('hit');
+        if (onTargetPopup) onTargetPopup(`☠️ 맹독 개화 -${dealt} HP`, '#e879f9');
+        pushLog(`☠️ ${actor.hero.name}: [${card.name}] 독 ${ps}스택 → ${dealt} 피해! (반격 불가)`);
+      } else {
+        if (onActorPopup) onActorPopup('☠️ 상대에게 독 없음', '#94a3b8');
+        pushLog(`💨 ${actor.hero.name}: [${card.name}] 상대에게 독이 없어 불발`);
+      }
+      return;
+    }
+    if (card.stunEnemyPets) {
+      let n = 0;
+      target.petSlots.forEach((pt) => { if (pt) { pt.stun = 1; n += 1; } });
+      if (onTargetPopup) onTargetPopup(n > 0 ? `💫 펫 ${n}기 기절!` : '💨 기절시킬 펫 없음', '#fde047');
+      pushLog(`🐾 ${actor.hero.name}: [${card.name}] ${n > 0 ? `상대 펫 ${n}기 1턴 기절` : '대상 펫 없음'}`);
+      return;
+    }
+    if (card.guardAmount) {
+      actor.guard = Math.max(actor.guard, card.guardAmount);
+      if (onActorPopup) onActorPopup(`🛡️ 다음 피해 -${card.guardAmount}`, '#93c5fd');
+      pushLog(`🔮 ${actor.hero.name}: [${card.name}] 다음 피해 1회 ${card.guardAmount} 감소`);
+      return;
+    }
+    if (card.nextAtkBuff) {
+      actor.nextAtkBuff += card.nextAtkBuff;
+      if (onActorPopup) onActorPopup(`⚔️ 다음 공격 +${card.nextAtkBuff}`, '#fde047');
+      pushLog(`🔮 ${actor.hero.name}: [${card.name}] 다음 공격 +${card.nextAtkBuff} 강화`);
+      return;
+    }
+    if (card.chargeGain) {
+      actor.arcaneCharge = Math.min(3, actor.arcaneCharge + card.chargeGain);
+      if (onActorPopup) onActorPopup(`✨ 비전 +${card.chargeGain}`, '#c084fc');
+      pushLog(`🔮 ${actor.hero.name}: [${card.name}] 비전 +${card.chargeGain} 충전`);
+      return;
+    }
+    if (card.randomBeastSummon) {
+      const pickIdx = (actor.beastChoice !== null && actor.beastChoice !== undefined)
+        ? actor.beastChoice
+        : aiPickBeastSummon(actor, target);
+      actor.beastChoice = null;
+      const picked = BEAST_SUMMON_POOL[pickIdx];
+      summonPetToSlot(actor, picked);
+      if (onActorPopup) onActorPopup(`🐾 ${picked.name} 소환!`, '#38bdf8');
+      pushLog(`🔮 ${actor.hero.name}: [${card.name}]으로 [${picked.name}(HP ${picked.hp})] 선택 소환!`);
+      return;
+    }
+    if (card.summonInfo) {
+      summonPetToSlot(actor, card.summonInfo);
+      if (onActorPopup) onActorPopup(`🐾 ${card.summonInfo.name} 소환!`, '#38bdf8');
+      pushLog(`🔮 ${actor.hero.name}: [${card.summonInfo.name}] 소환`);
+    }
+    return;
+  }
+
+  if (card.type === 'counter') {
+    if (oppCard.type === 'attack') {
+      if (onActorMotion) onActorMotion('counter');
+      if (onVFX) onVFX('counter', card.artKey);
+      if (onActorPopup) onActorPopup('⚡ COUNTER!', '#e879f9');
+      const cDmg = card.value;
+
+      const oppCloneIdx = target.petSlots.findIndex((p) => p && p.mirrorAttack && !p.stun);
+      if (oppCloneIdx !== -1) {
+        const clone = target.petSlots[oppCloneIdx];
+        clone.hp -= cDmg;
+        if (onTargetPopup) onTargetPopup(`👥 분신 반격 -${cDmg}`, '#f43f5e');
+        if (clone.hp <= 0) target.petSlots[oppCloneIdx] = null;
+
+        const bodyDmg = applyGuard(target, cDmg);
+        target.hp = Math.max(0, target.hp - bodyDmg);
+        if (bodyDmg > 0) target.tookDamageThisTurn = true;
+        if (onTargetMotion) onTargetMotion('hit');
+        if (onTargetPopup) onTargetPopup(bodyDmg > 0 ? `💥 본체 반격 -${bodyDmg} HP` : '🛡️ 완전 방어', '#f43f5e');
+        pushLog(`⚡ ${actor.hero.name}: [${card.name}] 반격 성공! 카스미 본체와 분신 모두 ${cDmg} 피해!`);
+      } else {
+        applyDamage(target, cDmg, {
+          onHitPopup: onTargetPopup,
+          onTargetHitMotion: () => { if (onTargetMotion) onTargetMotion('hit'); }
+        });
+        pushLog(`⚡ ${actor.hero.name}: [${card.name}] 반격 성공! (${cDmg} 피해)`);
+      }
+
+      if (card.poisonAdd) {
+        target.poison = Math.min(5, target.poison + card.poisonAdd);
+        if (onTargetPopup) onTargetPopup(`☠️ 독 +${card.poisonAdd}`, '#e879f9');
+      }
+      if (card.swapOnCounter && actor.hero.id === 'ninja') {
+        actor.ninjaSwapCharges = 1;
+        if (onActorPopup) onActorPopup('🔄 패 교체 +1!', '#f0abfc');
+      }
+      if (card.chargeGain) {
+        actor.arcaneCharge = Math.min(3, actor.arcaneCharge + card.chargeGain);
+        if (onActorPopup) onActorPopup(`✨ 비전 +${card.chargeGain}`, '#c084fc');
+      }
+    } else {
+      if (onActorPopup) onActorPopup('💨 반격 헛침', '#94a3b8');
+      pushLog(`💨 ${actor.hero.name}: [${card.name}] 상대 비공격으로 헛침`);
+    }
+    return;
+  }
+
+  if (card.type === 'attack') {
+    if (oppCard.type === 'counter') {
+      pushLog(`🚫 ${actor.hero.name}: [${card.name}]이(가) 반격에 무효화되었습니다.`);
+      return;
+    }
+
+    const activeClone = actor.petSlots.find((p) => p && p.mirrorAttack && !p.stun);
+    executeAttackPayload(actor, target, card, hooks, false);
+
+    if (activeClone && target.hp > 0) {
+      if (onActorPopup) onActorPopup('👥 분신 추격!', '#e879f9');
+      executeAttackPayload(actor, target, card, hooks, true);
+    }
+  }
+}
+
+function resolveEndOfTurnEffects(a, b, hooks = {}) {
+  const { onPopupA = null, onPopupB = null, onHitA = null, onHitB = null, log = null, flip = null } = hooks;
+  const pushLog = (msg) => { if (log) log(msg); };
+
+  const endOrder = [
+    { unit: a, foe: b, popup: onPopupA, foePopup: onPopupB, foeHit: onHitB },
+    { unit: b, foe: a, popup: onPopupB, foePopup: onPopupA, foeHit: onHitA }
+  ];
+  if (flip !== null ? flip : Math.random() < 0.5) endOrder.reverse();
+  endOrder.forEach(({ unit, foe, popup, foePopup, foeHit }) => {
+    if (unit.hp <= 0 || foe.hp <= 0) return;
+
+    unit.petSlots.forEach((pet) => {
+      if (!pet || unit.hp <= 0 || foe.hp <= 0) return;
+      if (pet.stun > 0) {
+        pet.stun -= 1;
+        pushLog(`💫 ${pet.name}: 기절하여 행동 불가`);
+        return;
+      }
+      if (pet.healHero) {
+        const healed = Math.min(unit.maxHp - unit.hp, pet.healHero);
+        unit.hp += healed;
+        if (healed > 0 && popup) popup(`🌿 ${pet.name} +${healed} HP`, '#34d399');
+        if (healed > 0) pushLog(`🌿 ${pet.name}: ${unit.hero.name} HP +${healed} 회복`);
+      }
+      if (pet.endChargeGain && unit.hero.id === 'mage') {
+        unit.arcaneCharge = Math.min(3, unit.arcaneCharge + pet.endChargeGain);
+        if (popup) popup(`✨ ${pet.name} 비전 +${pet.endChargeGain}`, '#c084fc');
+        pushLog(`✨ ${pet.name}: ${unit.hero.name} 비전 +${pet.endChargeGain} 충전`);
+      }
+      if (pet.atk > 0) {
+        applyDamage(foe, pet.atk, {
+          isAoE: Boolean(pet.isAoE),
+          onHitPopup: foePopup,
+          onTargetHitMotion: foeHit
+        });
+        pushLog(`🐾 ${pet.name}: ${foe.hero.name}에 ${pet.isAoE ? '광역 ' : ''}${pet.atk} 지원 피해`);
+      }
+    });
+
+  });
+
+  // 2단계: 양쪽 소환수 공격이 모두 끝난 뒤 평온/독/회복 판정 (순서에 따라 피해를 놓치지 않도록)
+  endOrder.forEach(({ unit, foe, popup }) => {
+    if (unit.hp <= 0 || foe.hp <= 0) return;
+
+    const calmOk = !unit.tookDamageThisTurn;
+    if (unit.calmCleansePending) {
+      unit.calmCleansePending = false;
+      if (calmOk) {
+        const cut = (o, k) => { if (o[k] > 0) { o[k] -= 1; return true; } return false; };
+        const done = [];
+        if (cut(unit, 'poison')) done.push('독');
+        if (cut(foe, 'nextAtkBuff')) done.push('상대 강화');
+        if (cut(foe, 'guard')) done.push('상대 피해 감소');
+        if (cut(foe, 'arcaneCharge')) done.push('상대 비전');
+        if (cut(foe, 'ninjaSwapCharges')) done.push('상대 교체');
+        if (done.length && popup) popup(`🧪 평온: ${done.join('·')} -1`, '#86efac');
+        pushLog(`🧪 ${unit.hero.name}: 무피해 달성! ${done.length ? done.join(', ') + ' 스택 1 감소' : '줄일 스택 없음'}`);
+      } else {
+        pushLog(`💨 ${unit.hero.name}: 피해를 입어 [자연의 평온] 스택 해제 불발`);
+      }
+    }
+    if (unit.poison > 0 && unit.hp > 0) {
+      const pDmg = unit.poison;
+      unit.hp = Math.max(0, unit.hp - pDmg);
+      unit.tookDamageThisTurn = true;
+      unit.poison = Math.max(0, unit.poison - 1);
+      if (popup) popup(`☠️ 독 -${pDmg} HP`, '#d946ef');
+      pushLog(`☠️ ${unit.hero.name}: 독 피해 ${pDmg} (남은 독 ${unit.poison})`);
+    }
+
+    if (unit.noDamageHealPending > 0 && unit.hp > 0) {
+      if (calmOk) {
+        const healed = Math.min(unit.maxHp - unit.hp, unit.noDamageHealPending);
+        unit.hp += healed;
+        if (healed > 0 && popup) popup(`🌿 회복 +${healed} HP`, '#34d399');
+        pushLog(`🌿 ${unit.hero.name}: [자연의 평온] 무피해 달성, 체력 +${healed} 회복!`);
+      } else {
+        pushLog(`💨 ${unit.hero.name}: 피해를 입어 [자연의 평온] 회복 불발`);
+      }
+    }
+    unit.noDamageHealPending = 0;
+  });
+}
+
+function aiPickBeastSummon(ai, opp) {
+  // 0 백호 / 1 폭풍매 / 2 코끼리
+  if (opp.petSlots.some(Boolean)) return 1;
+  if (ai.hp <= ai.maxHp * 0.5) return 2;
+  return 0;
+}
+
+function pickAICard(ai, opp) {
+  let best = ai.hand[0];
+  let bestScore = -999;
+  const aura = getActiveAuraAtkBonus(ai);
+  for (const c of ai.hand) {
+    let s = Math.random() * 2.4;
+    if (c.type === 'attack') {
+      const meteorVal = c.meteorPerCharge ? c.value + ai.arcaneCharge * c.meteorPerCharge : c.value;
+      const bonus = aura + ai.nextAtkBuff;
+      const total = meteorVal + bonus;
+      s += total;
+      if (c.meteorPerCharge && ai.arcaneCharge === 0) s -= 2.5;
+      if (opp.hp <= total) s += 10;
+    } else if (c.type === 'counter') {
+      s += c.value * 1.15;
+    } else if (c.type === 'special') {
+      const hasEmpty = ai.petSlots.slice(0, ai.hero.maxPets || 1).some((x) => x === null);
+      s += (c.summonInfo || c.randomBeastSummon) ? (hasEmpty ? 5.6 : 1.8) : 4.5;
+      if (c.stunEnemyPets && !opp.petSlots.some(Boolean)) s -= 4;
+      if (c.poisonBurst) s += opp.poison * 0.6 - 0.5;
+    }
+    if (s > bestScore) {
+      bestScore = s;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function getReplacementCandidateCard(combatant, cardBeingReplaced) {
+  if (combatant.deck.length > 0) {
+    const idx = Math.floor(Math.random() * combatant.deck.length);
+    return combatant.deck[idx];
+  }
+  const pool = combatant.hero.cards.filter((c) => c.name !== cardBeingReplaced.name);
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || combatant.hero.cards[0];
+  return {
+    ...chosen,
+    uid: `${combatant.hero.id}_swap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  };
+}
+
+function performAISwapIfNeeded(ai) {
+  if (ai.hero.id !== 'ninja' || ai.ninjaSwapCharges <= 0 || ai.hand.length === 0) return;
+  while (ai.ninjaSwapCharges > 0 && ai.hand.length > 0) {
+    const replaceIdx = Math.floor(Math.random() * ai.hand.length);
+    const oldCard = ai.hand[replaceIdx];
+    if (ai.deck.length > 0) {
+      const dIdx = Math.floor(Math.random() * ai.deck.length);
+      const [nextCard] = ai.deck.splice(dIdx, 1);
+      ai.deck.push(oldCard);
+      ai.hand[replaceIdx] = nextCard;
+    } else {
+      const candidate = getReplacementCandidateCard(ai, oldCard);
+      ai.discard.push(oldCard);
+      ai.hand[replaceIdx] = candidate;
+    }
+    ai.ninjaSwapCharges -= 1;
+  }
+}
+
+/* ============================================================================
+   5. INTERACTIVE BATTLE & LOBBY STATE
+   ============================================================================ */
+let selectedPlayerHeroId = 'elf';
+let gameState = null;
+let swapSelectedHandIdx = null;
+let swapCandidateCard = null;
+
+function initLobby() {
+  const grid = document.getElementById('heroGrid');
+  const enemySelect = document.getElementById('enemyHeroSelect');
+  grid.innerHTML = '';
+  enemySelect.innerHTML = '';
+  const rndOpt = document.createElement('option');
+  rndOpt.value = 'random';
+  rndOpt.textContent = '🎲 랜덤';
+  enemySelect.appendChild(rndOpt);
+
+  HEROES.forEach((h) => {
+    const cardEl = document.createElement('div');
+    cardEl.className = `gold-frame hero-card ${h.id === selectedPlayerHeroId ? 'selected' : ''}`;
+    cardEl.dataset.heroId = h.id;
+    cardEl.innerHTML = `
+      <div class="hero-portrait-frame">${renderPortraitImg(h.id, 84)}</div>
+      <div class="hero-name">${h.name}</div>
+      <div class="hero-hp">❤️ 체력 ${h.maxHp}</div>
+      <div class="hero-role" style="color:${h.color};">${h.role}</div>
+      <p class="hero-desc">${h.desc}</p>
+      <div class="hero-mini-cards">
+        ${h.cards.map((c) => `
+          <div class="mini-card-item">
+            <div class="mini-card-head">
+              <span><span class="type-chip type-chip-${c.type}">${TYPE_META[c.type].label}</span> ${c.name}</span>
+              <span class="mini-card-tag">${c.tag}</span>
+            </div>
+            <div class="mini-card-desc">${c.desc}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    cardEl.addEventListener('click', () => {
+      selectedPlayerHeroId = h.id;
+      document.querySelectorAll('.hero-card').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.heroId === h.id);
+      });
+      updateMatchupLabel();
+    });
+    grid.appendChild(cardEl);
+
+    const opt = document.createElement('option');
+    opt.value = h.id;
+    opt.textContent = h.name;
+    enemySelect.appendChild(opt);
+  });
+
+  enemySelect.value = 'random';
+  enemySelect.addEventListener('change', updateMatchupLabel);
+  updateMatchupLabel();
+}
+
+function updateMatchupLabel() {
+  const p = HEROES.find((h) => h.id === selectedPlayerHeroId);
+  const eId = document.getElementById('enemyHeroSelect').value;
+  const e = HEROES.find((h) => h.id === eId);
+  document.getElementById('selectedMatchupLabel').textContent = `${p.name} vs ${e ? e.name : '🎲 랜덤'}`;
+}
+
+// 숫자 팝업 색 통일: 피해=빨강, 회복=연두, 독=보라
+function classifyPopup(text, color) {
+  if (text.includes('☠️') && !text.includes('독 없음')) return { cls: 'poison', color: '#c084fc' };
+  if (/\+\d+ HP|회복/.test(text)) return { cls: 'heal', color: '#a3e635' };
+  if (/-\d+/.test(text) && !/^(🛡️|🧪)/.test(text)) return { cls: 'dmg', color: '#ef4444' };
+  return { cls: '', color };
+}
+
+function showPopup(colId, text, color) {
+  const col = document.getElementById(colId);
+  if (!col) return;
+  const kind = classifyPopup(String(text), color);
+  let shown = String(text);
+  // 피해·회복·독 피해는 숫자만 크게 표시하고 이번 턴 집계에 반영
+  const num = (re) => { const m = shown.match(re); return m ? parseInt(m[1], 10) : null; };
+  let statKey = null, statVal = 0;
+  if (kind.cls === 'dmg') {
+    const n = num(/-(\d+)/);
+    if (n !== null) { shown = `-${n}`; statKey = 'dmg'; statVal = n; }
+  } else if (kind.cls === 'heal') {
+    const n = num(/\+(\d+)/);
+    if (n !== null) { shown = `+${n}`; statKey = 'heal'; statVal = n; }
+  } else if (kind.cls === 'poison' && /HP/.test(shown)) {
+    const n = num(/-(\d+)/);
+    if (n !== null) { shown = `-${n}`; statKey = 'poison'; statVal = n; }
+  }
+  const el = document.createElement('div');
+  el.className = 'float-popup' + (kind.cls ? ' ' + kind.cls : '');
+  el.style.color = kind.color;
+  el.textContent = shown;
+  const stacked = col.querySelectorAll ? col.querySelectorAll('.float-popup').length : 0;
+  el.style.top = `${56 + Math.min(stacked, 5) * 27}px`;
+  col.appendChild(el);
+  setTimeout(() => el.remove(), 2700);
+  if (statKey && gameState) {
+    if (!gameState.recap) gameState.recap = { playerPedestalCol: { dmg: 0, poison: 0, heal: 0 }, enemyPedestalCol: { dmg: 0, poison: 0, heal: 0 } };
+    const r = gameState.recap[colId];
+    if (r) { r[statKey] += statVal; renderTurnRecap(); }
+  }
+}
+
+function renderTurnRecap() {
+  const pEl = document.getElementById('playerRecap');
+  const eEl = document.getElementById('enemyRecap');
+  if (!pEl || !eEl) return;
+  const rc = gameState && gameState.recap;
+  const rcZero = { dmg: 0, poison: 0, heal: 0 };
+  const rcSafe = rc || { playerPedestalCol: rcZero, enemyPedestalCol: rcZero };
+  const line = (mine, foe) => {
+    const dealt = foe.dmg + foe.poison;
+    const cell = (cls, lab, txt, val) =>
+      `<span class="rc-cell ${cls}${val > 0 ? '' : ' zero'}"><span class="rc-lab">${lab}</span>${txt}</span>`;
+    return [
+      cell('rc-dealt', '딜', `${dealt}`, dealt),
+      cell('rc-dmg', '받음', `-${mine.dmg}`, mine.dmg),
+      cell('rc-poison', '독', `-${mine.poison}`, mine.poison),
+      cell('rc-heal', '힐', `+${mine.heal}`, mine.heal)
+    ].join('');
+  };
+  pEl.innerHTML = line(rcSafe.playerPedestalCol, rcSafe.enemyPedestalCol);
+  eEl.innerHTML = line(rcSafe.enemyPedestalCol, rcSafe.playerPedestalCol);
+}
+
+function appendBattleLog(msg, highlight = false) {
+  const box = document.getElementById('battleLogBox');
+  const line = document.createElement('div');
+  line.className = `log-entry ${highlight ? 'highlight' : ''}`;
+  line.textContent = msg;
+  box.prepend(line);
+}
+
+function startBattle() {
+  try {
+    const pHero = HEROES.find((h) => h.id === selectedPlayerHeroId) || HEROES[0];
+    const eId = document.getElementById('enemyHeroSelect').value;
+    const rndPool = HEROES.filter((h) => h.id !== pHero.id); // 랜덤은 미러전 제외
+    const eHero = eId === 'random'
+      ? rndPool[Math.floor(Math.random() * rndPool.length)]
+      : (HEROES.find((h) => h.id === eId) || HEROES[1]);
+
+    beginBattle(pHero, eHero);
+  } catch (err) {
+    console.error('startBattle error:', err);
+  }
+}
+
+function beginBattle(pHero, eHero, preState = null) {
+  try {
+    if (gameState && gameState.revealTimer) {
+      clearTimeout(gameState.revealTimer);
+    }
+
+    gameState = preState || {
+      turn: 1,
+      phase: 'SELECT',
+      player: createCombatant(pHero),
+      enemy: createCombatant(eHero),
+      lastPlayerCard: null,
+      lastEnemyCard: null,
+      justRevealed: false,
+      revealTimer: null,
+      winnerText: null
+    };
+
+    document.getElementById('lobbyScreen').classList.add('hidden');
+    document.getElementById('battleScreen').classList.remove('hidden');
+    document.getElementById('btnBackLobby').classList.remove('hidden');
+    document.getElementById('headerTurnBadge').classList.remove('hidden');
+    document.getElementById('battleLogBox').innerHTML = '';
+
+    document.getElementById('playerFighterSprite').innerHTML = renderPortraitImg(pHero.id, 112);
+    document.getElementById('enemyFighterSprite').innerHTML = renderPortraitImg(eHero.id, 112);
+    document.getElementById('playerPedestalName').textContent = pHero.name;
+    document.getElementById('enemyPedestalName').textContent = eHero.name;
+
+    appendBattleLog(`⚔️ 결투 시작! ${pHero.name} vs ${eHero.name}`, true);
+    renderBattleUI();
+  } catch (err) {
+    console.error('beginBattle error:', err);
+  }
+}
+
+function backToLobby() {
+  if (netState.mode) NetGame.leave();
+  if (gameState && gameState.revealTimer) {
+    clearTimeout(gameState.revealTimer);
+  }
+  gameState = null;
+  document.getElementById('battleScreen').classList.add('hidden');
+  document.getElementById('btnBackLobby').classList.add('hidden');
+  document.getElementById('headerTurnBadge').classList.add('hidden');
+  document.getElementById('lobbyScreen').classList.remove('hidden');
+}
+
+function renderStatusPills(c) {
+  const list = [];
+  if (c.poison > 0) list.push(`<span class="pill pill-poison">☠️ 독 ${c.poison}/5</span>`);
+  if (c.hero.id === 'mage' && c.arcaneCharge > 0) {
+    list.push(`<span class="pill pill-charge">✨ 비전 +${c.arcaneCharge}</span>`);
+  }
+  const totalAtkBuff = (c.nextAtkBuff || 0) + getActiveAuraAtkBonus(c);
+  if (totalAtkBuff > 0) list.push(`<span class="pill pill-buff">⚔️ 공격 +${totalAtkBuff}</span>`);
+  if (c.hero.id === 'ninja' && c.ninjaSwapCharges > 0) {
+    list.push(`<span class="pill pill-swap">🔄 교체 ${c.ninjaSwapCharges}회</span>`);
+  }
+  return list.join('');
+}
+
+function renderVanguardZone(combatant, containerId) {
+  const box = document.getElementById(containerId);
+  const maxPets = combatant.hero.maxPets || 1;
+  const labels = maxPets === 2 ? ['상단 펫 슬롯', '하단 펫 슬롯'] : ['전위 소환 슬롯'];
+  let html = '';
+
+  for (let i = 0; i < maxPets; i++) {
+    const pet = combatant.petSlots[i];
+    if (pet) {
+      const pct = Math.max(0, Math.min(100, (pet.hp / pet.maxHp) * 100));
+      let metaTxt = '전위 수호';
+      if (pet.stun > 0) metaTxt = '💫 기절';
+      else if (pet.healHero) metaTxt = `회복 +${pet.healHero}`;
+      else if (pet.mirrorAttack) metaTxt = '공격 복제';
+      else if (pet.auraAtkBonus) metaTxt = `공격 +${pet.auraAtkBonus}`;
+      else if (pet.endChargeGain) metaTxt = `비전 +${pet.endChargeGain}`;
+      else if (pet.atk > 0) metaTxt = pet.isAoE ? `광역 ${pet.atk}` : `공격 ${pet.atk}`;
+
+      html += `
+        <div class="vanguard-slot-card filled-slot">
+          <img class="pixel-sprite" src="${getCardIconSpriteURL(pet.sprite || 'white_tiger')}" alt="${pet.name}" width="38" height="38" />
+          <div class="vanguard-pet-name">${pet.name}</div>
+          <div class="vanguard-hp-track"><div class="vanguard-hp-fill" style="width:${pct}%;"></div></div>
+          <div class="vanguard-pet-meta">HP ${pet.hp}/${pet.maxHp} · ${metaTxt}</div>
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="vanguard-slot-card empty-slot">
+          <span>🔮</span>
+          <span>${labels[i]}</span>
+        </div>
+      `;
+    }
+  }
+  box.innerHTML = html;
+}
+
+function computeMatchupVerdict(pCard, eCard) {
+  if (pCard.type === 'attack' && eCard.type === 'special') {
+    return '⚔️ 공격 > 특수 우위!';
+  }
+  if (pCard.type === 'special' && eCard.type === 'counter') {
+    return '🔮 특수 > 반격 헛침!';
+  }
+  if (pCard.type === 'counter' && eCard.type === 'attack') {
+    return '⚡ 반격 > 공격 성공!';
+  }
+  if (eCard.type === 'attack' && pCard.type === 'special') {
+    return '💥 상대 공격 우위';
+  }
+  if (eCard.type === 'special' && pCard.type === 'counter') {
+    return '💨 반격 헛침';
+  }
+  if (eCard.type === 'counter' && pCard.type === 'attack') {
+    return '🚫 반격에 무효화!';
+  }
+  return '⚔️ 동일 분류 격돌!';
+}
+
+function renderBattleUI() {
+  if (!gameState) return;
+  const { player, enemy, turn, phase, lastPlayerCard, lastEnemyCard, winnerText } = gameState;
+
+  document.getElementById('headerTurnBadge').textContent = `🕰️ TURN ${turn}`;
+  document.getElementById('playerNameText').textContent = player.hero.name;
+  document.getElementById('playerHpText').textContent = `HP ${player.hp} / ${player.maxHp}`;
+  document.getElementById('playerHpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+  document.getElementById('playerDeckInfo').textContent = `DECK ${player.deck.length} · GRAVE ${player.discard.length}`;
+  document.getElementById('playerStatusPills').innerHTML = renderStatusPills(player);
+  renderTurnRecap();
+
+  document.getElementById('enemyNameText').textContent = enemy.hero.name;
+  document.getElementById('enemyHpText').textContent = `HP ${enemy.hp} / ${enemy.maxHp}`;
+  document.getElementById('enemyHpBar').style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+  document.getElementById('enemyDeckInfo').textContent = `DECK ${enemy.deck.length} · GRAVE ${enemy.discard.length}`;
+  document.getElementById('enemyStatusPills').innerHTML = renderStatusPills(enemy);
+
+  renderVanguardZone(player, 'playerVanguardZone');
+  renderVanguardZone(enemy, 'enemyVanguardZone');
+
+  const pFlipInner = document.getElementById('playerFlipInner');
+  const eFlipInner = document.getElementById('enemyFlipInner');
+  const pFlipBack = document.getElementById('playerFlipBack');
+  const eFlipBack = document.getElementById('enemyFlipBack');
+  const pFlipFront = document.getElementById('playerFlipFront');
+  const eFlipFront = document.getElementById('enemyFlipFront');
+  const banner = document.getElementById('showdownBanner');
+  const verdictBadge = document.getElementById('clashVerdictBadge');
+
+  const isPlayerReady = (phase === 'SELECT' || phase === 'NET_WAIT') && Boolean(player.selectedCardUid);
+  pFlipBack.innerHTML = renderBluffBackHTML('PLAYER', isPlayerReady);
+  eFlipBack.innerHTML = renderBluffBackHTML(netState.mode ? 'FRIEND' : 'ENEMY AI', phase === 'SELECT' || phase === 'NET_WAIT');
+
+  if (lastPlayerCard && lastEnemyCard && (phase === 'REVEAL_WAIT' || phase === 'REVEAL' || phase === 'OVER' || gameState.justRevealed)) {
+    pFlipFront.innerHTML = renderCardHTML(lastPlayerCard, { heroId: player.hero.id });
+    eFlipFront.innerHTML = renderCardHTML(lastEnemyCard, { heroId: enemy.hero.id });
+    pFlipInner.classList.add('flipped');
+    eFlipInner.classList.add('flipped');
+
+    if (phase === 'REVEAL_WAIT') {
+      banner.textContent = '카드 오픈! (1초 후 전투 시작...)';
+      verdictBadge.classList.add('hidden');
+    } else {
+      banner.textContent = '💥 3D 동시 오픈 SHOWDOWN!';
+      verdictBadge.classList.remove('hidden');
+      verdictBadge.textContent = computeMatchupVerdict(lastPlayerCard, lastEnemyCard);
+    }
+  } else {
+    banner.textContent = phase === 'NET_WAIT'
+      ? '⏳ 상대가 카드를 고르는 중... (고른 카드는 공개 전까지 비밀)'
+      : phase === 'NET_SYNC'
+      ? '🔄 결과 동기화 중...'
+      : isPlayerReady
+      ? '🔥 준비 완료! [⚔️ 카드 오픈!] 버튼을 눌러 동시 공개하세요'
+      : '✨ 카드 오픈! SHOWDOWN — 내 손패 2장 중 1장을 고르세요';
+    verdictBadge.classList.add('hidden');
+    pFlipInner.classList.remove('flipped');
+    eFlipInner.classList.remove('flipped');
+  }
+
+  const handRow = document.getElementById('playerHandRow');
+  handRow.innerHTML = '';
+  player.hand.forEach((c) => {
+    const slot = document.createElement('div');
+    slot.className = `hand-card-slot ${player.selectedCardUid === c.uid ? 'selected' : ''}`;
+    slot.innerHTML = renderCardHTML(c, { heroId: player.hero.id });
+    slot.addEventListener('click', () => {
+      if (gameState.phase !== 'SELECT') return;
+      player.selectedCardUid = player.selectedCardUid === c.uid ? null : c.uid;
+      gameState.justRevealed = false;
+      renderBattleUI();
+    });
+    handRow.appendChild(slot);
+  });
+
+  const confirmBtn = document.getElementById('btnConfirmCard');
+  confirmBtn.disabled = !(phase === 'SELECT' && player.selectedCardUid);
+
+  const swapBtn = document.getElementById('btnOpenSwapModal');
+  if (phase === 'SELECT' && player.hero.id === 'ninja' && player.ninjaSwapCharges > 0) {
+    swapBtn.classList.remove('hidden');
+    swapBtn.textContent = `🔄 인술 패 교체 (${player.ninjaSwapCharges}회)`;
+  } else {
+    swapBtn.classList.add('hidden');
+  }
+
+  const endBanner = document.getElementById('matchEndBanner');
+  if (phase === 'OVER') {
+    endBanner.classList.remove('hidden');
+    endBanner.innerHTML = `
+      <h4>${winnerText}</h4>
+      ${netState.mode === 'guest'
+        ? '<div style="font-size:13px;color:#fde68a;">방장이 다시 시작하면 자동으로 이어져요</div>'
+        : '<button type="button" class="px-btn" id="btnRematch">⚔️ 다시 결투</button>'}
+    `;
+    const rematchBtn = document.getElementById('btnRematch');
+    if (rematchBtn) rematchBtn.addEventListener('click', netState.mode === 'host' ? () => NetGame.rematch() : startBattle);
+  } else {
+    endBanner.classList.add('hidden');
+  }
+}
+
+function openBeastModal() {
+  const row = document.getElementById('beastChoiceRow');
+  row.innerHTML = '';
+  BEAST_SUMMON_POOL.forEach((p, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-btn';
+    btn.textContent = `${p.name} — HP ${p.hp} · ${p.isAoE ? '광역 ' : '딜 '}${p.atk}`;
+    btn.addEventListener('click', () => {
+      gameState.player.beastChoice = idx;
+      document.getElementById('beastModal').classList.add('hidden');
+      handleConfirmShowdown();
+    });
+    row.appendChild(btn);
+  });
+  document.getElementById('beastModal').classList.remove('hidden');
+}
+
+function handleConfirmShowdown() {
+  if (!gameState || gameState.phase !== 'SELECT') return;
+  if (netState.mode) { NetGame.confirm(); return; }
+  const { player, enemy } = gameState;
+  const pIdx = player.hand.findIndex((c) => c.uid === player.selectedCardUid);
+  if (pIdx === -1) return;
+
+  if (player.hand[pIdx].randomBeastSummon && player.beastChoice === null) {
+    openBeastModal();
+    return;
+  }
+
+  const pCard = player.hand.splice(pIdx, 1)[0];
+  player.discard.push(pCard);
+  player.selectedCardUid = null;
+
+  const aiChosen = pickAICard(enemy, player);
+  const eIdx = enemy.hand.findIndex((c) => c.uid === aiChosen.uid);
+  const eCard = eIdx !== -1 ? enemy.hand.splice(eIdx, 1)[0] : enemy.hand.shift();
+  enemy.discard.push(eCard);
+
+  gameState.lastPlayerCard = pCard;
+  gameState.lastEnemyCard = eCard;
+  gameState.justRevealed = true;
+  gameState.phase = 'REVEAL_WAIT';
+
+  appendBattleLog(`--- TURN ${gameState.turn}: [${pCard.name}] vs [${eCard.name}] 카드 오픈! ---`, true);
+  renderBattleUI();
+
+  if (gameState.revealTimer) {
+    clearTimeout(gameState.revealTimer);
+  }
+
+  gameState.revealTimer = setTimeout(() => {
+    if (!gameState || gameState.phase !== 'REVEAL_WAIT') return;
+    gameState.revealTimer = null;
+    executeShowdownCombat(pCard, eCard);
+  }, 1000);
+}
+
+function executeShowdownCombat(pCard, eCard, opts = {}) {
+  if (!gameState) return;
+  const { player, enemy } = gameState;
+  gameState.phase = 'REVEAL';
+  gameState.recap = { playerPedestalCol: { dmg: 0, poison: 0, heal: 0 }, enemyPedestalCol: { dmg: 0, poison: 0, heal: 0 } };
+  renderTurnRecap();
+  player.tookDamageThisTurn = false;
+  enemy.tookDamageThisTurn = false;
+
+  const prio = { special: 1, counter: 2, attack: 3 };
+  const actions = [
+    { actor: player, target: enemy, card: pCard, oppCard: eCard, isPlayer: true },
+    { actor: enemy, target: player, card: eCard, oppCard: pCard, isPlayer: false }
+  ];
+  const orderFlip = opts.flip !== undefined ? opts.flip : Math.random() < 0.5;
+  if (orderFlip) actions.reverse();
+  actions.sort((x, y) => prio[x.card.type] - prio[y.card.type]);
+
+  let prevPrio = null;
+  for (const act of actions) {
+    if ((player.hp <= 0 || enemy.hp <= 0) && prio[act.card.type] !== prevPrio) break;
+    prevPrio = prio[act.card.type];
+    resolveSingleCard(act.actor, act.target, act.card, act.oppCard, {
+      onActorPopup: (txt, col) => showPopup(act.isPlayer ? 'playerPedestalCol' : 'enemyPedestalCol', txt, col),
+      onTargetPopup: (txt, col) => showPopup(act.isPlayer ? 'enemyPedestalCol' : 'playerPedestalCol', txt, col),
+      onVFX: (cType, artKey, extra) => spawnBespokeHeroVFX(act.actor.hero.id, act.isPlayer, cType, artKey, extra),
+      onActorMotion: (mType) => triggerFighterMotion(act.isPlayer, mType, act.actor.hero.id),
+      onTargetMotion: (mType) => triggerFighterMotion(!act.isPlayer, mType, act.target.hero.id),
+      log: (msg) => appendBattleLog(msg)
+    });
+  }
+
+  if (player.hp > 0 && enemy.hp > 0) {
+    resolveEndOfTurnEffects(player, enemy, {
+      onPopupA: (txt, col) => showPopup('playerPedestalCol', txt, col),
+      onPopupB: (txt, col) => showPopup('enemyPedestalCol', txt, col),
+      onHitA: () => triggerFighterMotion(true, 'hit'),
+      onHitB: () => triggerFighterMotion(false, 'hit'),
+      log: (msg) => appendBattleLog(msg),
+      flip: opts.endFlip !== undefined ? opts.endFlip : null
+    });
+  }
+
+  if (!opts.net) performAISwapIfNeeded(enemy);
+  if (opts.net !== 'guest') {
+    drawRandomCardsToHand(player, 2);
+    drawRandomCardsToHand(enemy, 2);
+  }
+
+  if (player.hp <= 0 || enemy.hp <= 0) {
+    gameState.phase = 'OVER';
+    if (player.hp > 0 && enemy.hp <= 0) {
+      gameState.winnerText = `🏆 승리! ${player.hero.name} 승리!`;
+    } else if (enemy.hp > 0 && player.hp <= 0) {
+      gameState.winnerText = `💀 패배... ${enemy.hero.name}에게 패배`;
+    } else {
+      gameState.winnerText = '🤝 무승부!';
+    }
+    appendBattleLog(gameState.winnerText, true);
+  } else {
+    gameState.turn += 1;
+    gameState.phase = opts.net === 'guest' ? 'NET_SYNC' : 'SELECT';
+  }
+
+  renderBattleUI();
+  if (opts.net === 'host') NetGame.publishSnap();
+  else if (opts.net === 'guest') NetGame.guestReplayDone();
+}
+
+/* ============================================================================
+   6. 1-STEP PHYSICAL CARD SWAP MODAL (NINJA KASUMI)
+   ============================================================================ */
+function openSwapModal() {
+  if (!gameState || gameState.phase !== 'SELECT') return;
+  const { player } = gameState;
+  if (player.hero.id !== 'ninja' || player.ninjaSwapCharges <= 0) return;
+
+  swapSelectedHandIdx = null;
+  swapCandidateCard = null;
+  document.getElementById('swapPreviewArea').classList.add('hidden');
+
+  const grid = document.getElementById('swapHandCards');
+  grid.innerHTML = '';
+
+  player.hand.forEach((c, idx) => {
+    const wrap = document.createElement('div');
+    wrap.style.cursor = 'pointer';
+    wrap.innerHTML = renderCardHTML(c, { heroId: player.hero.id });
+    wrap.addEventListener('click', () => {
+      swapSelectedHandIdx = idx;
+      swapCandidateCard = getReplacementCandidateCard(player, c);
+      document.getElementById('swapPreviewArea').classList.remove('hidden');
+      document.getElementById('swapPreviewLabel').textContent = `[${c.name}] ➔ [${swapCandidateCard.name}] 교체 미리보기`;
+      document.getElementById('swapCompareSlots').innerHTML = `
+        <div>
+          <div style="text-align:center; font-size:12px; color:#fca5a5; margin-bottom:4px; font-weight:800;">버릴 카드</div>
+          ${renderCardHTML(c, { heroId: player.hero.id })}
+        </div>
+        <div style="font-size:23px; font-weight:900; color:#f0abfc;">➔</div>
+        <div>
+          <div style="text-align:center; font-size:12px; color:#6ee7b7; margin-bottom:4px; font-weight:800;">새로 얻을 카드</div>
+          ${renderCardHTML(swapCandidateCard, { heroId: player.hero.id })}
+        </div>
+      `;
+    });
+    grid.appendChild(wrap);
+  });
+
+  document.getElementById('swapModal').classList.remove('hidden');
+}
+
+function executeCardSwap() {
+  if (!gameState || swapSelectedHandIdx === null || !swapCandidateCard) return;
+  const { player } = gameState;
+  const oldCard = player.hand[swapSelectedHandIdx];
+
+  const deckIdx = player.deck.findIndex((d) => d.uid === swapCandidateCard.uid);
+  if (deckIdx !== -1) {
+    player.deck.splice(deckIdx, 1);
+    player.deck.push(oldCard);
+  } else {
+    player.discard.push(oldCard);
+  }
+
+  player.hand[swapSelectedHandIdx] = swapCandidateCard;
+  player.ninjaSwapCharges = Math.max(0, player.ninjaSwapCharges - 1);
+  player.selectedCardUid = swapCandidateCard.uid;
+
+  appendBattleLog(`🔄 인술 패 교체 완료: [${oldCard.name}] ➔ [${swapCandidateCard.name}]`, true);
+  document.getElementById('swapModal').classList.add('hidden');
+  renderBattleUI();
+}
+
+/* ============================================================================
+   7. 20,000-MATCH AI WIN-RATE SIMULATOR
+   ============================================================================ */
+function simulateSingleAIMatch(heroA, heroB) {
+  const a = createCombatant(heroA);
+  const b = createCombatant(heroB);
+  const prio = { special: 1, counter: 2, attack: 3 };
+  let turns = 0;
+
+  while (a.hp > 0 && b.hp > 0 && turns < 30) {
+    turns += 1;
+    a.tookDamageThisTurn = false;
+    b.tookDamageThisTurn = false;
+
+    const cA = pickAICard(a, b);
+    const cB = pickAICard(b, a);
+    a.hand.splice(a.hand.findIndex((x) => x.uid === cA.uid), 1);
+    b.hand.splice(b.hand.findIndex((x) => x.uid === cB.uid), 1);
+    a.discard.push(cA);
+    b.discard.push(cB);
+
+    const acts = [
+      { actor: a, target: b, card: cA, oppCard: cB },
+      { actor: b, target: a, card: cB, oppCard: cA }
+    ];
+    if (Math.random() < 0.5) acts.reverse();
+    acts.sort((x, y) => prio[x.card.type] - prio[y.card.type]);
+
+    let prevPrio = null;
+    for (const act of acts) {
+      if ((a.hp <= 0 || b.hp <= 0) && prio[act.card.type] !== prevPrio) break;
+      prevPrio = prio[act.card.type];
+      resolveSingleCard(act.actor, act.target, act.card, act.oppCard);
+    }
+
+    if (a.hp > 0 && b.hp > 0) {
+      resolveEndOfTurnEffects(a, b);
+    }
+
+    performAISwapIfNeeded(a);
+    performAISwapIfNeeded(b);
+    drawRandomCardsToHand(a, 2);
+    drawRandomCardsToHand(b, 2);
+  }
+
+  let winner = 'draw';
+  if (a.hp > b.hp) winner = 'A';
+  else if (b.hp > a.hp) winner = 'B';
+  return { winner, turns };
+}
+
+function runFullAISimulation() {
+  const matchesPerPair = 1000;
+  const stats = {};
+  const matrix = {};
+
+  HEROES.forEach((h) => {
+    stats[h.id] = { wins: 0, total: 0, turnSum: 0 };
+    matrix[h.id] = {};
+  });
+
+  for (const hA of HEROES) {
+    for (const hB of HEROES) {
+      if (hA.id === hB.id) continue;
+      let winsA = 0;
+      for (let m = 0; m < matchesPerPair; m++) {
+        const res = simulateSingleAIMatch(hA, hB);
+        stats[hA.id].total += 1;
+        stats[hB.id].total += 1;
+        stats[hA.id].turnSum += res.turns;
+        stats[hB.id].turnSum += res.turns;
+        if (res.winner === 'A') {
+          winsA += 1;
+          stats[hA.id].wins += 1;
+        } else if (res.winner === 'B') {
+          stats[hB.id].wins += 1;
+        } else {
+          winsA += 0.5;
+          stats[hA.id].wins += 0.5;
+          stats[hB.id].wins += 0.5;
+        }
+      }
+      matrix[hA.id][hB.id] = ((winsA / matchesPerPair) * 100).toFixed(1);
+    }
+  }
+
+  const summaryGrid = document.getElementById('simSummaryGrid');
+  summaryGrid.innerHTML = HEROES.map((h) => {
+    const s = stats[h.id];
+    const wr = ((s.wins / s.total) * 100).toFixed(1);
+    const avgTurn = (s.turnSum / s.total).toFixed(1);
+    return `
+      <div class="sim-stat-card">
+        <div class="sim-stat-name" style="color:${h.color};">${h.name}</div>
+        <div class="sim-stat-wr">${wr}%</div>
+        <div class="sim-stat-sub">평균 ${avgTurn}턴 (${s.total}전)</div>
+      </div>
+    `;
+  }).join('');
+
+  const table = document.getElementById('simMatrixTable');
+  let html = `<thead><tr><th>영웅 \\ 상대</th>${HEROES.map((h) => `<th>${h.name.split(' ')[1]}</th>`).join('')}</tr></thead><tbody>`;
+  for (const hA of HEROES) {
+    html += `<tr><th>${hA.name}</th>`;
+    for (const hB of HEROES) {
+      if (hA.id === hB.id) {
+        html += `<td style="color:#64748b;">—</td>`;
+      } else {
+        const val = parseFloat(matrix[hA.id][hB.id]);
+        const col = val >= 53 ? '#34d399' : (val <= 47 ? '#fda4af' : '#fde68a');
+        html += `<td style="font-weight:800; color:${col};">${matrix[hA.id][hB.id]}%</td>`;
+      }
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody>`;
+  table.innerHTML = html;
+}
+
+function runSimWithLoading() {
+  const btn = document.getElementById('btnRunSimAgain');
+  const grid = document.getElementById('simSummaryGrid');
+  const table = document.getElementById('simMatrixTable');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 계산 중...'; }
+  grid.innerHTML = '<div class="sim-stat-card" style="grid-column:1/-1;">⏳ 20,000판 계산 중입니다. 잠시만 기다려 주세요...</div>';
+  table.innerHTML = '';
+  setTimeout(() => {
+    try { runFullAISimulation(); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '⚡ 시뮬레이션 재실행'; } }
+  }, 60);
+}
+
+function openSimModal() {
+  document.getElementById('simModal').classList.remove('hidden');
+  runSimWithLoading();
+}
+
+/* ============================================================================
+   8. BOOTSTRAP & EVENT BINDING
+   ============================================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  initLobby();
+  document.getElementById('btnStartBattle').addEventListener('click', startBattle);
+  document.getElementById('btnBackLobby').addEventListener('click', backToLobby);
+  document.getElementById('btnConfirmCard').addEventListener('click', handleConfirmShowdown);
+  document.getElementById('btnCloseBeastModal').addEventListener('click', () => {
+    document.getElementById('beastModal').classList.add('hidden');
+  });
+  document.getElementById('btnOpenSwapModal').addEventListener('click', openSwapModal);
+  document.getElementById('btnCloseSwapModal').addEventListener('click', () => {
+    document.getElementById('swapModal').classList.add('hidden');
+  });
+  document.getElementById('btnExecuteSwap').addEventListener('click', executeCardSwap);
+  document.getElementById('btnOpenSimHeader').addEventListener('click', openSimModal);
+  document.getElementById('btnOpenSimLobby').addEventListener('click', openSimModal);
+  document.getElementById('btnRunSimAgain').addEventListener('click', runSimWithLoading);
+  document.getElementById('btnCloseSimModal').addEventListener('click', () => {
+    document.getElementById('simModal').classList.add('hidden');
+  });
+});
+
+/* ============================================================================
+   8. FRIEND MATCH (ONLINE MULTIPLAYER) — 방장(host) 기기가 판정, Firebase Realtime DB로 동기화
+   ============================================================================ */
+// ▼▼▼ Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사한 firebaseConfig 객체를 아래에 붙여넣으세요.
+//     (Realtime Database를 만들고 databaseURL이 포함되어 있어야 합니다.) 예:
+//     const NET_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", databaseURL: "https://xxx-default-rtdb.firebaseio.com", projectId: "...", appId: "..." };
+const NET_FIREBASE_CONFIG = const firebaseConfig = { apiKey: "AIzaSyA2Mz25ugBowk_7qSp1ilWJ5vhQqECX4hM", authDomain: "bluff-arena.firebaseapp.com", databaseURL: "https://bluff-arena-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "bluff-arena", storageBucket: "bluff-arena.firebasestorage.app", messagingSenderId: "390321877575", appId: "1:390321877575:web:f0acfe38500a469d5df762" };
+
+const netState = {
+  mode: null,       // null | 'host' | 'guest'
+  code: null,
+  t: null,          // transport
+  unsubs: [],
+  gid: 0,           // 게임 번호(다시 하기마다 +1)
+  seq: 0,
+  hostLocked: null,
+  guestMove: null,
+  usedMoveKey: '',
+  handledReveal: '',
+  pendingSnap: null,
+  started: false
+};
+
+async function netGetTransport() {
+  if (netState.t) return netState.t;
+  if (globalThis.__NET_TRANSPORT__) { netState.t = globalThis.__NET_TRANSPORT__; return netState.t; }
+  if (!NET_FIREBASE_CONFIG) throw new Error('NO_CONFIG');
+  const [appMod, dbMod] = await Promise.all([
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js')
+  ]);
+  const app = appMod.initializeApp(NET_FIREBASE_CONFIG);
+  const db = dbMod.getDatabase(app);
+  netState.t = {
+    set: (p, v) => dbMod.set(dbMod.ref(db, p), v),
+    get: async (p) => { const sn = await dbMod.get(dbMod.ref(db, p)); return sn.exists() ? sn.val() : null; },
+    listen: (p, cb) => dbMod.onValue(dbMod.ref(db, p), (sn) => cb(sn.exists() ? sn.val() : null)),
+    remove: (p) => dbMod.remove(dbMod.ref(db, p))
+  };
+  return netState.t;
+}
+
+function netSerCombatant(c, hideCards) {
+  const o = JSON.parse(JSON.stringify(c, (k, v) => (k === 'hero' ? undefined : v)));
+  o.heroId = c.hero.id;
+  o.selectedCardUid = null;
+  if (hideCards) {
+    o.hand = o.hand.map(() => ({ uid: '?' }));
+    o.deck = o.deck.map(() => ({ uid: '?' }));
+  }
+  return o;
+}
+
+function netDeserCombatant(o) {
+  const c = JSON.parse(JSON.stringify(o));
+  c.hero = HEROES.find((h) => h.id === c.heroId);
+  delete c.heroId;
+  return c;
+}
+
+function netWinnerText(p, e) {
+  if (p.hp > 0 && e.hp <= 0) return `🏆 승리! ${p.hero.name} 승리!`;
+  if (e.hp > 0 && p.hp <= 0) return `💀 패배... ${e.hero.name}에게 패배`;
+  return '🤝 무승부!';
+}
+
+function netSetStatus(msg) {
+  const el = document.getElementById('netStatus');
+  if (el) el.textContent = msg;
+}
+
+const NetGame = {
+  /* ---------- 방 만들기 / 참가 ---------- */
+  async createRoom() {
+    const t = await netGetTransport();
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let tries = 0; tries < 10; tries++) {
+      code = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      const exists = await t.get(`rooms/${code}/host`);
+      if (!exists) break;
+    }
+    netState.mode = 'host';
+    netState.code = code;
+    netState.started = false;
+    netState.gid = 0;
+    await t.set(`rooms/${code}/host`, JSON.stringify({ hero: selectedPlayerHeroId, t: Date.now() }));
+    netState.unsubs.push(t.listen(`rooms/${code}/guest`, (v) => {
+      if (!v || netState.started) return;
+      netState.started = true;
+      NetGame.hostStart(JSON.parse(v));
+    }));
+    netState.unsubs.push(t.listen(`rooms/${code}/guestMove`, (v) => {
+      if (v) NetGame.onGuestMove(JSON.parse(v));
+    }));
+    netState.unsubs.push(t.listen(`rooms/${code}/left_guest`, (v) => { if (v) NetGame.onPeerLeft(); }));
+    return code;
+  },
+
+  async joinRoom(rawCode) {
+    const t = await netGetTransport();
+    const code = String(rawCode || '').trim().toUpperCase();
+    const host = await t.get(`rooms/${code}/host`);
+    if (!host) throw new Error('NO_ROOM');
+    const already = await t.get(`rooms/${code}/guest`);
+    if (already) throw new Error('FULL');
+    netState.mode = 'guest';
+    netState.code = code;
+    netState.gid = 0;
+    netState.seq = 0;
+    netState.handledReveal = '';
+    netState.unsubs.push(t.listen(`rooms/${code}/snap`, (v) => { if (v) NetGame.onSnap(JSON.parse(v)); }));
+    netState.unsubs.push(t.listen(`rooms/${code}/reveal`, (v) => { if (v) NetGame.onReveal(JSON.parse(v)); }));
+    netState.unsubs.push(t.listen(`rooms/${code}/left_host`, (v) => { if (v) NetGame.onPeerLeft(); }));
+    await t.set(`rooms/${code}/guest`, JSON.stringify({ hero: selectedPlayerHeroId, t: Date.now() }));
+    return code;
+  },
+
+  /* ---------- 방장: 게임 시작 / 스냅샷 ---------- */
+  hostStart(guestInfo) {
+    const pHero = HEROES.find((h) => h.id === selectedPlayerHeroId) || HEROES[0];
+    const eHero = HEROES.find((h) => h.id === guestInfo.hero) || HEROES[1];
+    netState.gid = 1;
+    netState.seq = 0;
+    netState.hostLocked = null;
+    netState.guestMove = null;
+    beginBattle(pHero, eHero);
+    appendBattleLog('👥 친구가 입장했어요! 대결 시작', true);
+    document.getElementById('netModal').classList.add('hidden');
+    NetGame.publishSnap();
+  },
+
+  publishSnap() {
+    if (netState.mode !== 'host' || !gameState || !netState.t) return;
+    netState.seq += 1;
+    const snap = {
+      gid: netState.gid,
+      seq: netState.seq,
+      turn: gameState.turn,
+      phase: gameState.phase,
+      host: netSerCombatant(gameState.player, true),
+      guest: netSerCombatant(gameState.enemy, false)
+    };
+    netState.t.set(`rooms/${netState.code}/snap`, JSON.stringify(snap));
+  },
+
+  rematch() {
+    if (netState.mode !== 'host' || !gameState) return;
+    const p = gameState.player.hero;
+    const e = gameState.enemy.hero;
+    netState.gid += 1;
+    netState.seq = 0;
+    netState.hostLocked = null;
+    netState.guestMove = null;
+    beginBattle(p, e);
+    NetGame.publishSnap();
+  },
+
+  /* ---------- 손님: 스냅샷 수신 ---------- */
+  onSnap(snap) {
+    if (netState.mode !== 'guest') return;
+    if (snap.gid !== netState.gid) { NetGame.guestBuild(snap); return; }
+    if (snap.seq <= netState.seq) return;
+    if (gameState && (gameState.phase === 'REVEAL_WAIT' || gameState.phase === 'REVEAL')) {
+      netState.pendingSnap = snap; // 연출이 끝난 뒤 적용
+      return;
+    }
+    NetGame.applySnap(snap);
+  },
+
+  guestBuild(snap) {
+    netState.gid = snap.gid;
+    netState.seq = snap.seq;
+    netState.handledReveal = '';
+    netState.pendingSnap = null;
+    const gHero = HEROES.find((h) => h.id === snap.guest.heroId);
+    const hHero = HEROES.find((h) => h.id === snap.host.heroId);
+    const st = {
+      turn: snap.turn,
+      phase: snap.phase,
+      player: netDeserCombatant(snap.guest),
+      enemy: netDeserCombatant(snap.host),
+      lastPlayerCard: null,
+      lastEnemyCard: null,
+      justRevealed: false,
+      revealTimer: null,
+      winnerText: null
+    };
+    beginBattle(gHero, hHero, st);
+    document.getElementById('netModal').classList.add('hidden');
+    appendBattleLog('👥 방장과 연결됐어요! 대결 시작', true);
+  },
+
+  applySnap(snap) {
+    netState.seq = snap.seq;
+    gameState.player = netDeserCombatant(snap.guest);
+    gameState.enemy = netDeserCombatant(snap.host);
+    gameState.turn = snap.turn;
+    gameState.phase = snap.phase;
+    if (snap.phase === 'OVER' && !gameState.winnerText) {
+      gameState.winnerText = netWinnerText(gameState.player, gameState.enemy);
+    }
+    renderBattleUI();
+  },
+
+  guestReplayDone() {
+    if (netState.pendingSnap) {
+      const snap = netState.pendingSnap;
+      netState.pendingSnap = null;
+      NetGame.applySnap(snap);
+    }
+  },
+
+  /* ---------- 카드 확정 ---------- */
+  confirm() {
+    if (!gameState || gameState.phase !== 'SELECT') return;
+    const { player } = gameState;
+    const pIdx = player.hand.findIndex((c) => c.uid === player.selectedCardUid);
+    if (pIdx === -1) return;
+    if (player.hand[pIdx].randomBeastSummon && player.beastChoice === null) {
+      openBeastModal();
+      return;
+    }
+    gameState.phase = 'NET_WAIT';
+    if (netState.mode === 'host') {
+      netState.hostLocked = { gid: netState.gid, turn: gameState.turn };
+      renderBattleUI();
+      NetGame.tryReveal();
+    } else {
+      const move = {
+        gid: netState.gid,
+        turn: gameState.turn,
+        uid: player.selectedCardUid,
+        patch: {
+          hand: player.hand,
+          deck: player.deck,
+          discard: player.discard,
+          ninjaSwapCharges: player.ninjaSwapCharges,
+          beastChoice: player.beastChoice
+        }
+      };
+      renderBattleUI();
+      netState.t.set(`rooms/${netState.code}/guestMove`, JSON.stringify(move));
+    }
+  },
+
+  onGuestMove(move) {
+    if (netState.mode !== 'host' || !gameState) return;
+    if (move.gid !== netState.gid || move.turn !== gameState.turn) return;
+    const key = `${move.gid}-${move.turn}`;
+    if (netState.usedMoveKey === key) return;
+    netState.guestMove = move;
+    NetGame.tryReveal();
+  },
+
+  /* ---------- 방장: 두 카드가 모이면 공개 + 판정 ---------- */
+  tryReveal() {
+    if (netState.mode !== 'host' || !gameState || gameState.phase !== 'NET_WAIT') return;
+    const lock = netState.hostLocked;
+    const move = netState.guestMove;
+    if (!lock || !move) return;
+    if (lock.turn !== gameState.turn || move.turn !== gameState.turn || move.gid !== netState.gid) return;
+    const key = `${move.gid}-${move.turn}`;
+    if (netState.usedMoveKey === key) return;
+    netState.usedMoveKey = key;
+    netState.hostLocked = null;
+    netState.guestMove = null;
+
+    const { player, enemy } = gameState;
+    // 손님이 보낸 패/덱 상태 반영 (인술 패 교체 등)
+    const p = move.patch || {};
+    if (Array.isArray(p.hand)) enemy.hand = p.hand;
+    if (Array.isArray(p.deck)) enemy.deck = p.deck;
+    if (Array.isArray(p.discard)) enemy.discard = p.discard;
+    if (typeof p.ninjaSwapCharges === 'number') enemy.ninjaSwapCharges = p.ninjaSwapCharges;
+    enemy.beastChoice = p.beastChoice === undefined ? null : p.beastChoice;
+
+    const pIdx = player.hand.findIndex((c) => c.uid === player.selectedCardUid);
+    const pCard = pIdx !== -1 ? player.hand.splice(pIdx, 1)[0] : player.hand.shift();
+    player.discard.push(pCard);
+    player.selectedCardUid = null;
+
+    let eIdx = enemy.hand.findIndex((c) => c.uid === move.uid);
+    if (eIdx === -1) eIdx = 0;
+    const eCard = enemy.hand.splice(eIdx, 1)[0];
+    enemy.discard.push(eCard);
+
+    const flip = Math.random() < 0.5;
+    const endFlip = Math.random() < 0.5;
+    netState.t.set(`rooms/${netState.code}/reveal`, JSON.stringify({
+      gid: netState.gid,
+      turn: gameState.turn,
+      hostCard: pCard,
+      guestCard: eCard,
+      flip,
+      endFlip,
+      hostBeast: player.beastChoice,
+      guestBeast: enemy.beastChoice
+    }));
+
+    gameState.lastPlayerCard = pCard;
+    gameState.lastEnemyCard = eCard;
+    gameState.justRevealed = true;
+    gameState.phase = 'REVEAL_WAIT';
+    appendBattleLog(`--- TURN ${gameState.turn}: [${pCard.name}] vs [${eCard.name}] 카드 오픈! ---`, true);
+    renderBattleUI();
+    if (gameState.revealTimer) clearTimeout(gameState.revealTimer);
+    gameState.revealTimer = setTimeout(() => {
+      if (!gameState || gameState.phase !== 'REVEAL_WAIT') return;
+      gameState.revealTimer = null;
+      executeShowdownCombat(pCard, eCard, { net: 'host', flip, endFlip });
+    }, 1000);
+  },
+
+  /* ---------- 손님: 공개 수신 → 같은 판정을 로컬에서 재생 ---------- */
+  onReveal(r) {
+    if (netState.mode !== 'guest' || !gameState) return;
+    const key = `${r.gid}-${r.turn}`;
+    if (r.gid !== netState.gid || r.turn !== gameState.turn || netState.handledReveal === key) return;
+    if (gameState.phase !== 'NET_WAIT') return;
+    netState.handledReveal = key;
+
+    const { player, enemy } = gameState;
+    const gIdx = player.hand.findIndex((c) => c.uid === r.guestCard.uid);
+    const gCard = gIdx !== -1 ? player.hand.splice(gIdx, 1)[0] : r.guestCard;
+    player.discard.push(gCard);
+    player.selectedCardUid = null;
+    const hCard = r.hostCard;
+    enemy.discard.push(hCard);
+    player.beastChoice = r.guestBeast === undefined ? null : r.guestBeast;
+    enemy.beastChoice = r.hostBeast === undefined ? null : r.hostBeast;
+
+    gameState.lastPlayerCard = gCard;
+    gameState.lastEnemyCard = hCard;
+    gameState.justRevealed = true;
+    gameState.phase = 'REVEAL_WAIT';
+    appendBattleLog(`--- TURN ${gameState.turn}: [${gCard.name}] vs [${hCard.name}] 카드 오픈! ---`, true);
+    renderBattleUI();
+    if (gameState.revealTimer) clearTimeout(gameState.revealTimer);
+    gameState.revealTimer = setTimeout(() => {
+      if (!gameState || gameState.phase !== 'REVEAL_WAIT') return;
+      gameState.revealTimer = null;
+      // 방장 시점과 순서가 거울이므로 flip 반전
+      executeShowdownCombat(gCard, hCard, { net: 'guest', flip: !r.flip, endFlip: !r.endFlip });
+    }, 1000);
+  },
+
+  onPeerLeft() {
+    if (!netState.mode) return;
+    appendBattleLog('⚠️ 상대가 방을 나갔어요. 로비로 돌아가 주세요.', true);
+    const banner = document.getElementById('showdownBanner');
+    if (banner) banner.textContent = '⚠️ 상대가 방을 나갔어요';
+  },
+
+  leave() {
+    const t = netState.t;
+    const mode = netState.mode;
+    const code = netState.code;
+    netState.unsubs.forEach((u) => { try { if (typeof u === 'function') u(); } catch (e) {} });
+    netState.unsubs = [];
+    if (t && mode && code) {
+      try { t.set(`rooms/${code}/left_${mode}`, String(Date.now())); } catch (e) {}
+      if (mode === 'host') setTimeout(() => { try { t.remove(`rooms/${code}`); } catch (e) {} }, 4000);
+    }
+    netState.mode = null;
+    netState.code = null;
+    netState.hostLocked = null;
+    netState.guestMove = null;
+    netState.pendingSnap = null;
+    netState.started = false;
+  }
+};
+
+function setupNetModalUI() {
+  const $id = (x) => document.getElementById(x);
+  const errText = (e) => {
+    const m = e && e.message;
+    if (m === 'NO_CONFIG') return '⚠️ Firebase 설정이 아직 없어요.\n파일 안의 NET_FIREBASE_CONFIG에 firebaseConfig를 붙여넣어 주세요.';
+    if (m === 'NO_ROOM') return '❌ 그 코드의 방이 없어요. 코드를 다시 확인해 주세요.';
+    if (m === 'FULL') return '❌ 이미 상대가 들어온 방이에요.';
+    return `❌ 연결에 실패했어요: ${m || e}`;
+  };
+  $id('btnNetOpen').addEventListener('click', () => {
+    $id('netCodeBox').textContent = '';
+    netSetStatus('');
+    $id('netModal').classList.remove('hidden');
+  });
+  $id('btnCloseNetModal').addEventListener('click', () => {
+    if (netState.mode && !gameState) NetGame.leave();
+    $id('netModal').classList.add('hidden');
+  });
+  $id('btnNetCreate').addEventListener('click', async () => {
+    try {
+      netSetStatus('방을 만드는 중...');
+      const code = await NetGame.createRoom();
+      $id('netCodeBox').textContent = code;
+      netSetStatus('친구에게 이 코드를 알려주세요.\n친구가 들어오면 자동으로 시작돼요.');
+    } catch (e) { netSetStatus(errText(e)); }
+  });
+  $id('btnNetJoin').addEventListener('click', async () => {
+    try {
+      netSetStatus('방에 들어가는 중...');
+      await NetGame.joinRoom($id('netCodeInput').value);
+      netSetStatus('방장을 기다리는 중... 곧 시작돼요.');
+    } catch (e) { netSetStatus(errText(e)); }
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupNetModalUI);
+else setupNetModalUI();
+</script>
+<style>
+#homeScreen{position:fixed;inset:0;z-index:50;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(70% 55% at 50% 42%,#1b2130 0%,#0b0e15 62%,#040508 100%);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);color:#ece8e1;font-family:"Noto Sans KR",system-ui,sans-serif;--hg:#ead7ad;--hm:#c6a66b;--hl:rgba(214,190,140,.24);--hmut:#9aa0ab}
+#homeScreen::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,5,8,.75) 0%,transparent 22%,transparent 58%,rgba(4,5,8,.92) 100%);z-index:1;pointer-events:none}
+#homeScreen::after{content:"";position:absolute;left:50%;top:44%;width:min(78vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(214,190,140,.14);box-shadow:0 0 0 22px rgba(214,190,140,.03);pointer-events:none}
+.h-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding-bottom:17vh}
+.h-stage .glow{position:absolute;width:min(80vw,460px);aspect-ratio:1;border-radius:50%;filter:blur(70px);opacity:.2}
+.h-stage .art{position:relative;animation:hbob 4.5s ease-in-out infinite;filter:drop-shadow(0 24px 30px rgba(0,0,0,.8))}
+.h-stage .art img{width:min(58vw,290px);height:auto;image-rendering:pixelated}
+@keyframes hbob{50%{transform:translateY(-8px)}}
+.h-top{display:flex;gap:8px;align-items:center;padding:14px 16px;z-index:2}
+.h-prof{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.h-prof .lv{border:1px solid var(--hm);color:var(--hg);border-radius:8px;padding:3px 7px;font-size:13px;font-weight:700}
+.h-prof b{font-family:"Cinzel",serif;letter-spacing:1.5px;font-size:14px;color:var(--hg);white-space:nowrap}
+.h-res{display:flex;gap:5px;background:rgba(10,12,18,.6);border:1px solid var(--hl);border-radius:999px;padding:4px 10px;font-weight:700;font-size:13.5px;backdrop-filter:blur(8px)}
+.h-side{position:absolute;top:78px;display:flex;flex-direction:column;gap:10px;z-index:2}
+.h-side.l{left:14px}.h-side.r{right:14px}
+.h-ico{width:54px;height:54px;border-radius:50%;background:rgba(14,17,25,.65);border:1px solid var(--hl);font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.h-ico:hover{border-color:var(--hm)}
+.h-ico span{font-size:11px;font-weight:600;color:var(--hmut);margin-top:1px}
+.h-plate{position:absolute;left:50%;bottom:164px;transform:translateX(-50%);text-align:center;z-index:2;width:92%}
+.h-plate .nm{font-family:"Cinzel","Noto Sans KR",serif;font-size:clamp(24px,5.5vw,34px);font-weight:800;color:var(--hg)}
+.h-plate .nm::before,.h-plate .nm::after{content:"";display:inline-block;width:34px;height:1px;background:linear-gradient(90deg,transparent,var(--hm));vertical-align:middle;margin:0 12px}
+.h-plate .nm::after{transform:scaleX(-1)}
+.h-plate .st{font-size:12.5px;color:var(--hmut);margin-top:6px}
+.h-stars{color:var(--hm);font-size:13px;letter-spacing:4px}
+.h-bottom{margin-top:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:2}
+.h-vs{border-bottom:1px solid var(--hl);color:var(--hmut);font-weight:600;font-size:13px;padding:4px 2px;cursor:pointer}
+.h-start{width:min(88vw,380px);font-family:"Cinzel","Noto Sans KR",serif;font-size:20px;letter-spacing:4px;padding:15px;border-radius:12px;border:1px solid rgba(255,240,210,.55);background:linear-gradient(180deg,#e3cc9c,#b8955c);color:#1a140a;font-weight:800;cursor:pointer;position:relative;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.45)}
+.h-start::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:hshine 3.2s ease-in-out infinite}
+@keyframes hshine{0%,60%{left:-60%}100%{left:130%}}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(3,4,7,.72);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{width:min(100%,520px);max-height:85vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;background:linear-gradient(180deg,#181c26,#0b0e15);border:1px solid rgba(214,190,140,.24);border-bottom:none;color:#ece8e1}
+.sheet h3{margin:0 0 10px;font-family:"Cinzel","Noto Sans KR",serif;color:#ead7ad}
+.up-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(214,190,140,.1);font-size:14.5px}
+.up-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden;margin:12px 0}
+.up-bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6d3f,#ead7ad)}
+body.on-home .app-header{display:none}
+#btnStartBattle,#btnOpenSimLobby,#btnOpenSimHeader{display:none!important}
+.modal-backdrop{z-index:70!important}
+.reward{position:fixed;left:50%;top:40%;z-index:80;padding:20px 28px;text-align:center;font-weight:800;border-radius:14px;background:linear-gradient(180deg,#1b1f2b,#0b0e15);border:1px solid rgba(214,190,140,.4);color:#ece8e1;box-shadow:0 20px 50px rgba(0,0,0,.7);animation:rewardIn .6s cubic-bezier(.2,1.5,.4,1) both}
+.reward div:first-child{font-family:"Cinzel",serif;letter-spacing:6px;font-size:23px;color:#ead7ad}
+@keyframes rewardIn{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+</style>
+<div id="homeScreen">
+  <div class="h-stage"><div class="glow" id="hGlow"></div><div class="art" id="hArt"></div></div>
+  <div class="h-top"><div class="h-prof"><span class="lv" id="hAcc">Lv.1</span><b>BLUFF ARENA</b></div><div class="h-res">🪙 <span id="hGold">0</span></div><div class="h-res">🏆 <span id="hWins">0</span></div></div>
+  <div class="h-side l"><div class="h-ico" id="hBtnHero">👑<span>영웅</span></div></div>
+  <div class="h-side r"><div class="h-ico" id="hBtnSim">📊<span>시뮬</span></div><div class="h-ico" id="hBtnRule">📜<span>룰</span></div></div>
+  <div class="h-plate"><div class="h-stars" id="hStars"></div><div class="nm" id="hName"></div><div class="st" id="hStat"></div></div>
+  <div class="h-bottom"><div class="h-vs" id="hVs"></div><button type="button" class="h-start" id="hStart">⚔️ 게임 시작</button></div>
+</div>
+<div class="sheet hidden" id="ruleSheet"><div><h3>📜 상성 규칙</h3>
+  <div class="up-row">⚔️ 공격 &gt; 🔮 특수</div><div class="up-row">🔮 특수 &gt; ⚡ 반격 (반격 헛침)</div><div class="up-row">⚡ 반격 &gt; ⚔️ 공격 (무효화 + 반격)</div>
+  <p style="font-size:13.5px;color:#9aa0ab">승리 🪙100 · 무승부 🪙40 · 패배 🪙30.</p>
+  <button type="button" class="px-btn px-btn-secondary" style="width:100%" onclick="this.closest('.sheet').classList.add('hidden')">닫기</button></div></div>
+<script>
+const SAVE_KEY='bluffArenaSave';const MAXLV=10;
+let save={gold:300,wins:0,games:0,lv:{}};
+try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s)save=Object.assign(save,s);}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+const $=id=>document.getElementById(id);
+function renderHome(){
+  const h=HEROES.find(x=>x.id===selectedPlayerHeroId)||HEROES[0];
+  const e=HEROES.find(x=>x.id===$('enemyHeroSelect').value);
+  $('hArt').innerHTML=renderPortraitImg(h.id,320);
+  $('hGlow').style.background=h.color||'#c6a66b';
+  $('hName').textContent=h.name;
+  $('hStars').textContent='';
+  $('hStat').textContent=`❤️ HP ${h.maxHp} · ${h.role||''}`;
+  $('hVs').textContent=`상대: ${e?e.name:'🎲 랜덤'} ▾`;
+  $('hGold').textContent=save.gold;$('hWins').textContent=save.wins;
+  $('hAcc').textContent='Lv.'+(1+Math.floor(save.games/3));
+}
+function showHome(){
+  ['lobbyScreen','battleScreen'].forEach(id=>$(id).classList.add('hidden'));
+  $('homeScreen').classList.remove('hidden');document.body.classList.add('on-home');renderHome();
+}
+const _origStart=startBattle;
+startBattle=function(){
+  _origStart();
+  if(!gameState)return;
+  gameState.rewarded=false;
+  $('homeScreen').classList.add('hidden');document.body.classList.remove('on-home');renderBattleUI();
+};
+const _origExec=executeShowdownCombat;
+executeShowdownCombat=function(a,b){
+  _origExec(a,b);
+  if(gameState&&gameState.phase==='OVER'&&!gameState.rewarded){
+    gameState.rewarded=true;
+    const pw=gameState.player.hp>0,ew=gameState.enemy.hp>0,win=pw&&!ew,lose=ew&&!pw;
+    const g=win?100:lose?30:40;
+    save.gold+=g;save.games++;if(win)save.wins++;persist();
+    const r=document.createElement('div');r.className='reward';
+    r.innerHTML=`<div>${win?'VICTORY':lose?'DEFEAT':'DRAW'}</div><div style="margin-top:6px">🪙 +${g} 골드 획득</div>`;
+    document.body.appendChild(r);setTimeout(()=>r.remove(),2200);
+  }
+};
+document.addEventListener('DOMContentLoaded',()=>{
+  const foot=document.querySelector('.lobby-footer > div:last-child');
+  const done=document.createElement('button');done.type='button';done.className='px-btn';done.textContent='✅ 선택 완료';done.onclick=showHome;foot.appendChild(done);
+  $('btnBackLobby').textContent='🏠 홈';
+  $('btnBackLobby').addEventListener('click',showHome);
+  $('hStart').onclick=()=>startBattle();
+  const toHero=()=>{$('homeScreen').classList.add('hidden');document.body.classList.remove('on-home');$('lobbyScreen').classList.remove('hidden');};
+  $('hBtnHero').onclick=toHero;$('hVs').onclick=toHero;
+  $('hBtnSim').onclick=()=>$('btnOpenSimLobby').click();
+  $('hBtnRule').onclick=()=>$('ruleSheet').classList.remove('hidden');
+  showHome();
+});
+</script>
+<div id="rotateHint" class="hidden">📱 가로로 돌리면 더 크게 보여요</div>
+<script>
+(function () {
+  const DW = 1280, DH = 720;
+  function fit() {
+    const shell = document.querySelector('.app-shell');
+    if (!shell) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    if (w >= DW && h >= DH) {
+      shell.classList.remove('fit');
+      shell.style.transform = '';
+    } else {
+      const sc = Math.min(w / DW, h / DH);
+      shell.classList.add('fit');
+      shell.style.transform = 'translate(-50%, -50%) scale(' + sc + ')';
+    }
+    const home = document.getElementById('homeScreen');
+    const onHome = !home || !home.classList.contains('hidden');
+    const hint = document.getElementById('rotateHint');
+    if (hint) hint.classList.toggle('hidden', !(h > w && !onHome));
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', () => setTimeout(fit, 150));
+  document.addEventListener('click', () => setTimeout(fit, 0));
+  document.addEventListener('DOMContentLoaded', () => { fit(); setTimeout(fit, 300); });
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+})();
+</script>
+</body>
+</html>
