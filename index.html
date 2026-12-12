@@ -4367,7 +4367,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // ▼▼▼ Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사한 firebaseConfig 객체를 아래에 붙여넣으세요.
 //     (Realtime Database를 만들고 databaseURL이 포함되어 있어야 합니다.) 예:
 //     const NET_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", databaseURL: "https://xxx-default-rtdb.firebaseio.com", projectId: "...", appId: "..." };
-const NET_FIREBASE_CONFIG = const firebaseConfig = { apiKey: "AIzaSyA2Mz25ugBowk_7qSp1ilWJ5vhQqECX4hM", authDomain: "bluff-arena.firebaseapp.com", databaseURL: "https://bluff-arena-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "bluff-arena", storageBucket: "bluff-arena.firebasestorage.app", messagingSenderId: "390321877575", appId: "1:390321877575:web:f0acfe38500a469d5df762" };
+const NET_FIREBASE_CONFIG = { apiKey: "AIzaSyA2Mz25ugBowk_7qSp1ilWJ5vhQqECX4hM", authDomain: "bluff-arena.firebaseapp.com", databaseURL: "https://bluff-arena-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "bluff-arena", storageBucket: "bluff-arena.firebasestorage.app", messagingSenderId: "390321877575", appId: "1:390321877575:web:f0acfe38500a469d5df762" };
 
 const netState = {
   mode: null,       // null | 'host' | 'guest'
@@ -4856,8 +4856,8 @@ startBattle=function(){
   $('homeScreen').classList.add('hidden');document.body.classList.remove('on-home');renderBattleUI();
 };
 const _origExec=executeShowdownCombat;
-executeShowdownCombat=function(a,b){
-  _origExec(a,b);
+executeShowdownCombat=function(a,b,opts){
+  _origExec(a,b,opts);
   if(gameState&&gameState.phase==='OVER'&&!gameState.rewarded){
     gameState.rewarded=true;
     const pw=gameState.player.hp>0,ew=gameState.enemy.hp>0,win=pw&&!ew,lose=ew&&!pw;
