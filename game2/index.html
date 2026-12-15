@@ -6707,11 +6707,13 @@ async function netGetTransport() {
   if (netState.t) return netState.t;
   if (globalThis.__NET_TRANSPORT__) { netState.t = globalThis.__NET_TRANSPORT__; return netState.t; }
   if (!NET_FIREBASE_CONFIG) throw new Error('NO_CONFIG');
-  const [appMod, dbMod] = await Promise.all([
+  const [appMod, dbMod, authMod] = await Promise.all([
     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
-    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js')
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js')
   ]);
   const app = appMod.initializeApp(NET_FIREBASE_CONFIG);
+  await authMod.signInAnonymously(authMod.getAuth(app));   // 로그인 완료 후에만 DB 사용
   const db = dbMod.getDatabase(app);
   netState.t = {
     set: (p, v) => dbMod.set(dbMod.ref(db, p), v),
